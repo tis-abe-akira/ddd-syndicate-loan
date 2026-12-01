@@ -72,6 +72,11 @@ public class ApprovalDecisionService implements ApprovalDecisions {
         requireBusinessUser(user);
         // The row stays locked until commit, so decisions on one request are serialized (UC-025 BR-002).
         ApprovalRequestState state = visible(requests.find(requestId, true), requestId, user);
+        if (command.viewedVersion() < state.roundStartedVersion()) {
+            // A6 / UC-028 BR-003: opened in an earlier round; the request was resubmitted since.
+            // Checked first: the new round's state (e.g. back in consultation) is no A2 for the old view.
+            throw new ApprovalConcurrentChangeException("稟議が再申請されました。開き直してください。");
+        }
         Optional<Reason> blocked = state.blockedReason(user.userId());
         if (blocked.isPresent()) {
             // A6: since it was opened, another operation ended the request's progress or decided the
@@ -82,10 +87,6 @@ public class ApprovalDecisionService implements ApprovalDecisions {
                 throw new ApprovalConcurrentChangeException("稟議が、別の操作で変わりました。開き直してください。");
             }
             throw notAllowed(blocked.get());
-        }
-        if (command.viewedVersion() < state.roundStartedVersion()) {
-            // A6 / UC-028 BR-003: opened in an earlier round; the request was resubmitted since.
-            throw new ApprovalConcurrentChangeException("稟議が再申請されました。開き直してください。");
         }
         DecisionResult result = state.decide(user.userId(), command.decision(), command.comment(),
                 LocalDateTime.now(clock));
