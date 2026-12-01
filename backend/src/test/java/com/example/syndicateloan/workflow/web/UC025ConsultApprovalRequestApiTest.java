@@ -1,7 +1,10 @@
 package com.example.syndicateloan.workflow.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 
+import com.example.syndicateloan.notification.domain.NoticeRepository;
 import com.example.syndicateloan.usecase.UseCase;
 import java.time.Clock;
 import java.time.ZoneId;
@@ -17,11 +20,14 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
@@ -69,6 +75,10 @@ class UC025ConsultApprovalRequestApiTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    /** お知らせの記録は本物を包んだスパイ。失敗させたいテストだけが失敗させる。 */
+    @MockitoSpyBean
+    NoticeRepository noticeRepository;
 
     // ---------------------------------------------------------------- Main success scenario
 
@@ -211,6 +221,40 @@ class UC025ConsultApprovalRequestApiTest {
                 Long.class)).isEqualTo(6207L);
         assertThat(jdbc.queryForObject("select status from syndicate.deal where id = 6503", String.class))
                 .isEqualTo("FORMING");
+    }
+
+    /**
+     * 判断を記録した後で、お知らせを記録できずに失敗する(Failure Postconditions)。
+     * 取り消しはテストのトランザクションの外でしか確かめられないので、このテストはトランザクションを持たない。
+     */
+    @Test
+    @UseCase(id = "UC-025", scenario = "Failure Postconditions", businessRules = {"BR-008", "BR-009"})
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void records_nothing_when_the_notice_cannot_be_recorded_after_the_decision() {
+        doThrow(new DataAccessResourceFailureException("お知らせを記録できない")).when(noticeRepository).insert(any());
+        try {
+            MvcTestResult result = decide(6207, CONSULT_A, "SEND_BACK", "持分を見直してください", 0);
+
+            assertThat(result).hasFailed();
+            // 判断も、稟議の状態も、お知らせも、業務への伝達も、一部だけ残ることはない
+            assertThat(status(6207)).isEqualTo("IN_CONSULTATION");
+            assertThat(steps(6207)).containsExactly("6361:PENDING", "6362:PENDING");
+            assertThat(jdbc.queryForObject("select count(*) from notification.notice where subject_ref = ?",
+                    Integer.class, "approval-request:6207")).isZero();
+            assertThat(jdbc.queryForObject("select approval_request_id from facility.facility where id = 6603",
+                    Long.class)).isEqualTo(6207L);
+            assertThat(jdbc.queryForObject("select status from syndicate.deal where id = 6503", String.class))
+                    .isEqualTo("FORMING");
+        } finally {
+            // 取り消されなかった場合でも、他のテストのためにテストデータを元に戻す
+            jdbc.update("update workflow.approval_request set status = 'IN_CONSULTATION', decided_at = null,"
+                    + " version = 0 where id = 6207");
+            jdbc.update("update workflow.approval_step set decision = 'PENDING', comment = null, decided_at = null"
+                    + " where request_id = 6207");
+            jdbc.update("update facility.facility set approval_request_id = 6207, version = 1 where id = 6603");
+            jdbc.update("update syndicate.deal set status = 'FORMING' where id = 6503");
+            jdbc.update("delete from notification.notice where subject_ref = 'approval-request:6207'");
+        }
     }
 
     @Test

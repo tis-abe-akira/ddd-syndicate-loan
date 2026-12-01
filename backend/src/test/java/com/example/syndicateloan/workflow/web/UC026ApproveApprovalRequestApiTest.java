@@ -138,6 +138,9 @@ class UC026ApproveApprovalRequestApiTest {
         assertThat(status(6202)).isEqualTo("DRAFT");
         assertThat(steps(6202)).containsExactly("6311:APPROVED", "6312:SENT_BACK", "6313:SKIPPED", "6314:PENDING");
         assertThat(notices()).containsExactly("6101:SENT_BACK");
+        // A3: 差し戻しの日時を記録する
+        assertThat(jdbc.queryForObject("select decided_at from workflow.approval_step where id = 6312",
+                java.sql.Timestamp.class)).isEqualTo(java.sql.Timestamp.valueOf("2026-12-01 09:00:00"));
     }
 
     @Test
@@ -152,13 +155,23 @@ class UC026ApproveApprovalRequestApiTest {
         assertThat(status(6202)).isEqualTo("REJECTED");
         assertThat(steps(6202)).containsExactly("6311:APPROVED", "6312:REJECTED", "6313:SKIPPED", "6314:PENDING");
         assertThat(notices()).containsExactly("6101:REJECTED");
+        // A4: 否決とコメントと日時を記録し、稟議の判断の日時を記録する
+        assertThat(jdbc.queryForMap("select comment, decided_at from workflow.approval_step where id = 6312"))
+                .containsEntry("comment", "見送ります")
+                .containsEntry("decided_at", java.sql.Timestamp.valueOf("2026-12-01 09:00:00"));
+        assertThat(jdbc.queryForObject("select decided_at from workflow.approval_request where id = 6202",
+                java.sql.Timestamp.class)).isEqualTo(java.sql.Timestamp.valueOf("2026-12-01 09:00:00"));
     }
 
     @Test
     @UseCase(id = "UC-026", scenario = "A5: コメントがない", businessRules = {"BR-005"})
-    void needs_a_comment_to_send_back_from_the_main_track() {
+    void needs_a_comment_to_send_back_or_reject_from_the_main_track() {
         assertProblem(decide(6202, MAIN_1, "SEND_BACK", null, 1), 400, "/problems/invalid-input");
+        assertProblem(decide(6202, MAIN_1, "REJECT", null, 1), 400, "/problems/invalid-input");
+        assertProblem(decide(6202, MAIN_1, "REJECT", " ", 1), 400, "/problems/invalid-input");
+        assertThat(status(6202)).isEqualTo("IN_APPROVAL");
         assertThat(steps(6202)).contains("6312:PENDING");
+        assertThat(notices()).isEmpty();
     }
 
     @Test
@@ -228,6 +241,16 @@ class UC026ApproveApprovalRequestApiTest {
                 .header("X-Acting-User", String.valueOf(ORG_ADMIN)).exchange(), 403, "/problems/forbidden");
         assertProblem(decide(6202, ORG_ADMIN, "APPROVE", null, 1), 403, "/problems/forbidden");
         assertThat(status(6202)).isEqualTo("IN_APPROVAL");
+    }
+
+    @Test
+    @UseCase(id = "UC-026", scenario = "A6: 判断の間に稟議が変わった", requirements = {"NFR-003"})
+    void records_nothing_when_the_request_was_resubmitted_into_consultation_after_it_was_opened() {
+        // 6211 は、回 1 のとき(version 1)に開かれた後、差し戻されて再申請され、合議のある回 2(version 2)になった
+        assertProblem(decide(6211, MAIN_2, "APPROVE", null, 1), 409, "/problems/concurrent-change");
+        // 開き直した後は、合議が終わるまで承認者の番でない(A2)
+        assertReason(decide(6211, MAIN_2, "APPROVE", null, 2), "NOT_YOUR_TURN");
+        assertThat(steps(6211)).contains("6395:PENDING");
     }
 
     @Test
