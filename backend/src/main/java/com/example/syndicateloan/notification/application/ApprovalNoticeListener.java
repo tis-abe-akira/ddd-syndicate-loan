@@ -29,6 +29,8 @@ public class ApprovalNoticeListener {
     }
 
     /** UC-024 step 9: 合議先の全員か、メイントラックの最初の承認者に、判断の依頼を届ける。 */
+    // UC-025 BR-009: after all consultees approved, ask the first approver of the main track.
+    // UC-026 BR-009: after a non-final approval, ask the approver of the next step.
     @EventListener
     public void on(ApprovalRequested event) {
         boolean consultation = event.requestedKind() == StepKind.CONSULTATION;

@@ -194,7 +194,7 @@ public class JooqApprovalRequestRepository implements ApprovalRequestRepository 
                 .fetch(APPROVAL_REQUEST.ID);
         return ids.stream()
                 .flatMap(id -> find(id, false).stream())
-                // only where it is the user's turn now (UC-026 BR-001)
+                // UC-026 BR-001: only where it is the user's turn now, from the lowest step up.
                 .filter(state -> state.blockedReason(userId).isEmpty())
                 .map(state -> new AssignedApproval(state.id(), state.title(), state.status(),
                         state.status() == ApprovalStatus.IN_CONSULTATION ? StepKind.CONSULTATION : StepKind.MAIN,
