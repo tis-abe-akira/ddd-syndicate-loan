@@ -42,6 +42,7 @@ public class ApprovalNoticeListener {
     /**
      * UC-025 BR-009・UC-026 BR-009: 差し戻しと否決は起案者に、最終決裁の承認は報告先の全員と起案者に届ける。
      */
+    // UC-025 BR-009 / UC-026 BR-009: send-back and rejection to the drafter; final approval to all.
     @EventListener
     public void on(ApprovalCompleted event) {
         LocalDateTime now = LocalDateTime.now(clock);
