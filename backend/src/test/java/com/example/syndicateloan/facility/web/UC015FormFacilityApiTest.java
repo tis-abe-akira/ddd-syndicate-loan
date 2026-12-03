@@ -806,6 +806,159 @@ class UC015FormFacilityApiTest {
         assertThat(count("workflow.approval_request")).isZero();
     }
 
+    // ---------------------------------------------------------------- A11: 差し戻された組成の稟議を再申請する
+
+    @Test
+    @UseCase(id = "UC-015", scenario = "A11: 差し戻された組成の稟議を再申請する",
+            businessRules = {"BR-005", "BR-007", "BR-010"})
+    void resubmits_the_sent_back_formation_request_with_the_revised_facility() {
+        long requestId = submitAndSendBack();
+        // A3: 差し戻されたファシリティを直す(出資者 A を 9千万円、リード銀行を 1千万円に)
+        MvcTestResult revised = form(DEAL_DRAFT, LEAD_USER, fingerprint(DEAL_DRAFT), facilityVersion(),
+                Map.of(INVESTOR_A, "90000000", INVESTOR_B, "0"), "10000000", "2027-01-04", "2027-12-30");
+        assertThat(revised).hasStatusOk();
+
+        // UC-028 step 2〜4: 差し戻された稟議と前の回の判断、新しい回の経路の案
+        MvcTestResult proposal = proposeResubmission(DEAL_DRAFT, LEAD_USER);
+        assertThat(proposal).hasStatusOk();
+        var json = assertThat(proposal).bodyJson();
+        json.extractingPath("$.requestId").asNumber().isEqualTo((int) requestId);
+        json.extractingPath("$.round").asNumber().isEqualTo(1);
+        json.extractingPath("$.title").asString().isEqualTo("組成の稟議");
+        json.extractingPath("$.body").asString().isEqualTo("本文");
+        json.extractingPath("$.previousSteps[*].decision").asArray().containsExactly("SENT_BACK", "SKIPPED");
+        json.extractingPath("$.previousSteps[0].comment").asString().isEqualTo("持分を見直してください");
+        json.extractingPath("$.routeRuleId").asNumber().isEqualTo(9501);
+        json.extractingPath("$.steps[*].kind").asArray().containsExactly("MAIN", "MAIN");
+
+        MvcTestResult result = resubmit(DEAL_DRAFT, LEAD_USER, jsonInt(proposal, "$.facilityVersion"), requestId,
+                jsonInt(proposal, "$.requestVersion"));
+
+        // step 8: 融資案件は組成中、ファシリティは稟議にかかっている(BR-007、BR-010)
+        assertThat(result).hasStatusOk();
+        assertThat(result).bodyJson().extractingPath("$.requestId").asNumber().isEqualTo((int) requestId);
+        assertThat(result).bodyJson().extractingPath("$.status").asString().isEqualTo("IN_APPROVAL");
+        assertThat(jdbc.queryForObject("select approval_request_id from facility.facility where id = 9301",
+                Long.class)).isEqualTo(requestId);
+        assertThat(jdbc.queryForObject("select status from syndicate.deal where id = ?", String.class, DEAL_DRAFT))
+                .isEqualTo("FORMING");
+        // UC-028: 同じ稟議の回 2。前の回の段は残る
+        assertThat(jdbc.queryForObject("select round from workflow.approval_request where id = ?", Integer.class,
+                requestId)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from workflow.approval_step where request_id = ? and round = 1",
+                Integer.class, requestId)).isEqualTo(2);
+        // BR-005: 経路属性と条件は、直したファシリティの値
+        assertThat(jdbc.queryForList("select name, value from workflow.approval_condition where request_id = ?",
+                requestId))
+                .extracting(row -> row.get("name") + "=" + row.get("value"))
+                .contains("shares=9001=10000000;9002=90000000");
+    }
+
+    @Test
+    @UseCase(id = "UC-015", scenario = "A11: 差し戻された組成の稟議を再申請する")
+    void refuses_to_resubmit_when_no_formation_request_was_sent_back() {
+        MvcTestResult result = proposeResubmission(DEAL_DRAFT, LEAD_USER);
+
+        // UC-028 A1: 差し戻された稟議がない
+        assertProblem(result, 409, "/problems/approval-not-allowed");
+        assertThat(result).bodyJson().extractingPath("$.reason").asString().isEqualTo("NOT_SENT_BACK");
+    }
+
+    @Test
+    @UseCase(id = "UC-015", scenario = "A6: 組成の間に参加の回答かファシリティが変わった", requirements = {"NFR-003"})
+    void does_not_resubmit_for_a_facility_changed_since_the_proposal() {
+        long requestId = submitAndSendBack();
+        MvcTestResult proposal = proposeResubmission(DEAL_DRAFT, LEAD_USER);
+        int shownFacilityVersion = jsonInt(proposal, "$.facilityVersion");
+        assertThat(form(DEAL_DRAFT, LEAD_USER, fingerprint(DEAL_DRAFT), shownFacilityVersion,
+                Map.of(INVESTOR_A, "90000000", INVESTOR_B, "0"), "10000000", "2027-01-04", "2027-12-30"))
+                .hasStatusOk();
+
+        MvcTestResult result = resubmit(DEAL_DRAFT, LEAD_USER, shownFacilityVersion, requestId,
+                jsonInt(proposal, "$.requestVersion"));
+
+        assertProblem(result, 409, "/problems/concurrent-change");
+        assertThat(jdbc.queryForObject("select status from workflow.approval_request where id = ?", String.class,
+                requestId)).isEqualTo("DRAFT");
+        assertThat(jdbc.queryForObject("select status from syndicate.deal where id = ?", String.class, DEAL_DRAFT))
+                .isEqualTo("PREPARING");
+    }
+
+    @Test
+    @UseCase(id = "UC-015", scenario = "A10: 起案の前に融資案件が取り下げられた", businessRules = {"BR-010"})
+    void discards_the_facility_when_the_deal_was_withdrawn_before_resubmitting() {
+        long requestId = submitAndSendBack();
+        MvcTestResult proposal = proposeResubmission(DEAL_DRAFT, LEAD_USER);
+        jdbc.update("update syndicate.deal set status = 'WITHDRAWN' where id = ?", DEAL_DRAFT);
+
+        MvcTestResult result = resubmit(DEAL_DRAFT, LEAD_USER, jsonInt(proposal, "$.facilityVersion"), requestId,
+                jsonInt(proposal, "$.requestVersion"));
+
+        assertProblem(result, 409, "/problems/business-rule");
+        assertNoFacility(DEAL_DRAFT);
+        assertThat(jdbc.queryForObject("select round from workflow.approval_request where id = ?", Integer.class,
+                requestId)).isEqualTo(1);
+    }
+
+    @Test
+    @UseCase(id = "UC-015", scenario = "A11: 差し戻された組成の稟議を再申請する", requirements = {"NFR-007"})
+    void hides_the_resubmission_from_other_banks_and_non_business_users() {
+        submitAndSendBack();
+
+        assertProblem(proposeResubmission(DEAL_DRAFT, OTHER_BANK_USER), 404, "/problems/not-found");
+        assertProblem(proposeResubmission(DEAL_DRAFT, LEAD_ADMIN), 403, "/problems/forbidden");
+    }
+
+    /** DEAL_DRAFT の組成の稟議を申請し、課長が差し戻す。融資案件は組成準備中に戻る。稟議の id を返す。 */
+    private long submitAndSendBack() {
+        assertThat(submitFormationRequest(DEAL_DRAFT, LEAD_USER, 3, LEAD_DIRECTOR)).hasStatus(201);
+        long requestId = jdbc.queryForObject("select approval_request_id from facility.facility where id = 9301",
+                Long.class);
+        int version = jdbc.queryForObject("select version from workflow.approval_request where id = ?",
+                Integer.class, requestId);
+        assertThat(mvc.post().uri("/api/approval-requests/{id}/decisions", requestId)
+                .header("X-Acting-User", String.valueOf(LEAD_MANAGER))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"decision": "SEND_BACK", "comment": "持分を見直してください", "viewedVersion": %d}
+                        """.formatted(version))
+                .exchange()).hasStatusOk();
+        assertThat(jdbc.queryForObject("select status from syndicate.deal where id = ?", String.class, DEAL_DRAFT))
+                .isEqualTo("PREPARING");
+        return requestId;
+    }
+
+    private int facilityVersion() {
+        return jdbc.queryForObject("select version from facility.facility where id = 9301", Integer.class);
+    }
+
+    private MvcTestResult proposeResubmission(long dealId, long userId) {
+        return mvc.get().uri("/api/deals/{id}/facility/approval-resubmission-proposal", dealId)
+                .header("X-Acting-User", String.valueOf(userId)).exchange();
+    }
+
+    private MvcTestResult resubmit(long dealId, long userId, int facilityVersion, long requestId, int requestVersion) {
+        return mvc.post().uri("/api/deals/{id}/facility/approval-resubmission", dealId)
+                .header("X-Acting-User", String.valueOf(userId))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"facilityVersion": %d, "requestId": %d, "requestVersion": %d,
+                         "routeRuleId": 9501, "routeRuleVersion": 0, "title": "直した組成の稟議", "body": "本文",
+                         "steps": [{"kind": "MAIN", "order": 1, "userId": 9111},
+                                   {"kind": "MAIN", "order": 2, "userId": 9112}]}
+                        """.formatted(facilityVersion, requestId, requestVersion))
+                .exchange();
+    }
+
+    private static int jsonInt(MvcTestResult result, String path) {
+        try {
+            return com.jayway.jsonpath.JsonPath.read(
+                    result.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8), path);
+        } catch (java.io.UnsupportedEncodingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private MvcTestResult submitFormationRequest(long dealId, long userId, int facilityVersion, Long director) {
         return mvc.post().uri("/api/deals/{id}/facility/approval-request", dealId)
                 .header("X-Acting-User", String.valueOf(userId))

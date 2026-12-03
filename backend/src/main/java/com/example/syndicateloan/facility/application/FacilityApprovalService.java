@@ -13,6 +13,7 @@ import com.example.syndicateloan.syndicate.Deals;
 import com.example.syndicateloan.workflow.ApprovalDraft;
 import com.example.syndicateloan.workflow.ApprovalRequests;
 import com.example.syndicateloan.workflow.ApprovalSubject;
+import com.example.syndicateloan.workflow.Resubmission;
 import com.example.syndicateloan.workflow.SubmittedApproval;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
@@ -25,10 +26,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * UC-015 step 7、8: 組成中のファシリティを、組成の稟議にかける(UC-024 を含む)。A8、A10、BR-005、BR-010 の起案の部分。
+ * UC-015 A11: 差し戻された組成の稟議を、直したファシリティの内容で再申請する(UC-028 を含む)。
  *
  * <p>稟議の中身はファシリティから組み立て、画面からは受け取らない(UC-024 BR-007、#41)。
  * 承認・差し戻し・否決の後の処理(BR-006、BR-010 の後半)は {@link FormationApprovalOutcomeListener} が持つ。
- * 差し戻し後の再申請(A11、UC-028)と否決後の再起案(A4、UC-029)の入口は、まだない(#31)。
+ * 否決後の再起案(A4、UC-029)の入口は、まだない(#31)。
  */
 @Service
 @Transactional(readOnly = true)
@@ -64,25 +66,63 @@ public class FacilityApprovalService {
     /** UC-015 step 7、8: 組成の稟議を申請し、融資案件を組成中にする。 */
     @Transactional(noRollbackFor = BusinessRuleException.class)
     public SubmittedApproval submit(FormationApprovalCommand command, ActingUser user) {
-        DealForFormation deal = visibleDeal(deals.lockForFormation(command.dealId()), command.dealId(), user);
-        Optional<Facility> current = facilities.findByDealId(deal.id());
-        if (deal.status().isClosed()) {
-            // UC-015 A10 / BR-010: a withdrawn or declined deal keeps no facility under formation.
-            current.filter(f -> f.approvalRequestId() == null).ifPresent(f -> facilities.delete(f.id()));
-            throw new BusinessRuleException("融資案件が取下げか謝絶になったため、組成の稟議を起案できません。"
-                    + "組成中のファシリティは破棄しました。");
-        }
-        Facility facility = draftFacility(deal);
-        // NFR-003: the facility shown with the proposal must not have changed since.
-        if (facility.version() != command.facilityVersion()) {
-            throw new ConcurrentChangeException("ファシリティが別の操作で変わりました。起案をやり直してください。");
-        }
+        DealForFormation deal = lockOpenDeal(command.dealId(), user);
+        Facility facility = facilityAt(deal, command.facilityVersion());
         SubmittedApproval submitted = approvals.submit(new ApprovalDraft(subject(deal, facility),
                 command.routeRuleId(), command.routeRuleVersion(), command.title(), command.body(), command.steps()),
                 user);
+        return putUnderApproval(deal, facility, submitted);
+    }
+
+    /** UC-015 A11(UC-028 step 1〜4): 差し戻された組成の稟議の再申請を始め、直したファシリティで経路の案を示す。 */
+    public FormationResubmissionProposal proposeResubmission(long dealId, ActingUser user) {
+        DealForFormation deal = visibleDeal(deals.findForFormation(dealId), dealId, user);
+        if (deal.status().isClosed()) {
+            throw new BusinessRuleException("融資案件が取下げか謝絶になったため、組成の稟議を再申請できません。");
+        }
+        Facility facility = draftFacility(deal);
+        return new FormationResubmissionProposal(facility.id(), facility.version(),
+                approvals.proposeResubmission(subject(deal, facility), user));
+    }
+
+    /** UC-015 A11、step 8: 差し戻された組成の稟議を再申請し、融資案件を組成中にする。 */
+    @Transactional(noRollbackFor = BusinessRuleException.class)
+    public SubmittedApproval resubmit(FormationResubmissionCommand command, ActingUser user) {
+        DealForFormation deal = lockOpenDeal(command.dealId(), user);
+        Facility facility = facilityAt(deal, command.facilityVersion());
+        // UC-028 BR-005: the business sets the corrected attributes and conditions from the facility.
+        SubmittedApproval submitted = approvals.resubmit(new Resubmission(subject(deal, facility),
+                command.requestId(), command.requestVersion(), command.routeRuleId(), command.routeRuleVersion(),
+                command.title(), command.body(), command.steps()), user);
+        return putUnderApproval(deal, facility, submitted);
+    }
+
+    /** 稟議を起案(再申請)できる融資案件。取下げか謝絶なら、組成中のファシリティを破棄して拒む(A10)。 */
+    private DealForFormation lockOpenDeal(long dealId, ActingUser user) {
+        DealForFormation deal = visibleDeal(deals.lockForFormation(dealId), dealId, user);
+        if (deal.status().isClosed()) {
+            // UC-015 A10 / BR-010: a withdrawn or declined deal keeps no facility under formation.
+            facilities.findByDealId(deal.id()).filter(f -> f.approvalRequestId() == null)
+                    .ifPresent(f -> facilities.delete(f.id()));
+            throw new BusinessRuleException("融資案件が取下げか謝絶になったため、組成の稟議を起案できません。"
+                    + "組成中のファシリティは破棄しました。");
+        }
+        return deal;
+    }
+
+    private Facility facilityAt(DealForFormation deal, int shownVersion) {
+        Facility facility = draftFacility(deal);
+        // NFR-003: the facility shown with the proposal must not have changed since.
+        if (facility.version() != shownVersion) {
+            throw new ConcurrentChangeException("ファシリティが別の操作で変わりました。起案をやり直してください。");
+        }
+        return facility;
+    }
+
+    private SubmittedApproval putUnderApproval(DealForFormation deal, Facility facility, SubmittedApproval submitted) {
         // UC-015 BR-007: once under approval, shares and period stay as they are.
         facilities.update(facility.underApproval(submitted.requestId()));
-        // UC-015 BR-010: drafting the formation request turns the deal from preparing to forming.
+        // UC-015 BR-010: drafting (or resubmitting) the formation request turns the deal to forming.
         deals.startFormation(deal.id());
         return submitted;
     }
