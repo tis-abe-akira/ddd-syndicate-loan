@@ -41,10 +41,11 @@ public class FormationApprovalOutcomeListener {
         }
         switch (event.outcome()) {
             case APPROVED -> {
+                // UC-026 A8: only the final approval can fail to be taken by the business.
                 Facility facility = facilityUnder(event)
                         .orElseThrow(() -> new BusinessRuleException(
                                 "組成の稟議にかかっているファシリティが見つからないため、結果を反映できません。"));
-                // UC-026 A8: only the final approval can fail to be taken by the business.
+                // UC-026 A8: nor when the deal is no longer under formation.
                 DealForFormation deal = formingDeal(facility)
                         .orElseThrow(() -> new BusinessRuleException(
                                 "融資案件が組成中でないため、組成の稟議の結果を反映できません。"));

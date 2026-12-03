@@ -91,6 +91,7 @@ public class ApprovalDecisionService implements ApprovalDecisions {
         DecisionResult result = state.decide(user.userId(), command.decision(), command.comment(),
                 LocalDateTime.now(clock));
         // UC-025 BR-010: who decided what, with which comment and when.
+        // UC-026 BR-010: the same for an approver's decision.
         requests.apply(state.id(), state.version(), result);
         if (!result.requestedUserIds().isEmpty()) {
             events.publishEvent(new ApprovalRequested(state.id(), state.organizationId(), state.subjectType(),

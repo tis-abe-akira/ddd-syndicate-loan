@@ -80,6 +80,7 @@ public record ApprovalRequestState(
             return Optional.of(Reason.NOT_ASSIGNED);
         }
         // UC-025 BR-006: a step is decided only once.
+        // UC-026 BR-006: the same for an approver's step.
         if (mine.stream().allMatch(s -> s.decision() != StepDecision.PENDING)) {
             return Optional.of(Reason.ALREADY_DECIDED);
         }
@@ -96,6 +97,7 @@ public record ApprovalRequestState(
         StepState step = actionableStep(userId).orElseThrow(() -> new IllegalStateException("Cannot decide now"));
         String text = comment == null || comment.isBlank() ? null : comment.strip();
         // UC-025 BR-005: sending back and rejecting need a comment; approving does not.
+        // UC-026 BR-005: the same for an approver's decision.
         if (decision != Decision.APPROVE && text == null) {
             throw new InvalidApprovalDraftException(
                     List.of(new DraftError("comment", "差し戻しと否決には、理由のコメントを入力してください。")));
