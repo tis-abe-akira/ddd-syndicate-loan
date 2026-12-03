@@ -254,7 +254,7 @@ erDiagram
 - 一つの稟議・一つの round の中で、MAIN の step_order は重複しない(request_id, round, step_order が一意)。
 - actor_id は、稟議と同じ利用組織の利用者に限る。
 - REPORT の段の decision は PENDING か NOTIFIED、それ以外の段は NOTIFIED にならない。
-- 段の誰かが差し戻しか否決をしたら、同じ round のまだ判断していない段は SKIPPED になる。
+- 段の誰かが差し戻しか否決をしたら、同じ round のまだ判断していない CONSULTATION と MAIN の段は SKIPPED になる。REPORT の段は PENDING のまま残る(UC-025・UC-026 BR-003、BR-004)。
 - decision が PENDING でなく SKIPPED でもなければ decided_at がある。
 
 ### NOTICE
