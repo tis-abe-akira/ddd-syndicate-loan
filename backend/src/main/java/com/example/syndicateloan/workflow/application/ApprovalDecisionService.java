@@ -113,10 +113,23 @@ public class ApprovalDecisionService implements ApprovalDecisions {
         }
     }
 
-    private static ApprovalRequestState visible(Optional<ApprovalRequestState> found, long requestId, ActingUser user) {
+    private ApprovalRequestState visible(Optional<ApprovalRequestState> found, long requestId, ActingUser user) {
         // A1 / NFR-007: another organization's request does not even exist for the user.
+        // UC-025 A1 / UC-026 A1 (UC-030 BR-001): nor does a request the user is not involved in.
         return found.filter(state -> user.belongsTo(state.organizationId()))
+                .filter(state -> requests.involves(state.id(), user.userId()))
                 .orElseThrow(() -> new ApprovalNotFoundException(requestId));
+    }
+
+    /**
+     * UC-029 step 2: 自社の否決された稟議を示す。再起案は否決された稟議の起案者に限らず、
+     * 同じ利用組織の業務ユーザーなら誰でもできるので(UC-029 BR-005)、関わっているかは問わない。
+     */
+    ApprovalView viewForRedraft(long requestId, ActingUser user) {
+        requireBusinessUser(user);
+        return toView(requests.find(requestId, false)
+                .filter(state -> user.belongsTo(state.organizationId()))
+                .orElseThrow(() -> new ApprovalNotFoundException(requestId)), user);
     }
 
     private static DecisionNotAllowedException notAllowed(Reason reason) {

@@ -38,6 +38,9 @@ public interface ApprovalRequestRepository {
      */
     void apply(long requestId, int expectedVersion, DecisionResult result);
 
+    /** 利用者がその稟議に関わっているか: 起案者か、どれかの申請の回の段にいる(UC-030 BR-001)。 */
+    boolean involves(long requestId, long userId);
+
     /** 利用者が今判断する番の稟議。 */
     List<AssignedApproval> findAssigned(long userId);
 }

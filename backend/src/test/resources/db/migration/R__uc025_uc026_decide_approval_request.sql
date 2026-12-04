@@ -14,11 +14,12 @@ values (6101, 6001, '起案者', 'drafter@uc025.example.com', true),
        (6105, 6001, '承認 2段目', 'main2@uc025.example.com', true),
        (6106, 6001, '報告先', 'report@uc025.example.com', true),
        (6107, 6001, '組織管理者', 'admin@uc025.example.com', true),
+       (6108, 6001, '関わりのない担当', 'outsider@uc025.example.com', true),
        (6110, 6002, '他行の利用者', 'other@uc025.example.com', true),
        (6111, 6004, '出資者の担当者', 'investor@uc025.example.com', true);
 insert into organization.user_role (user_id, role)
 values (6101, 'BUSINESS_USER'), (6102, 'BUSINESS_USER'), (6103, 'BUSINESS_USER'), (6104, 'BUSINESS_USER'),
-       (6105, 'BUSINESS_USER'), (6106, 'BUSINESS_USER'), (6107, 'ORG_ADMIN'), (6110, 'BUSINESS_USER'),
+       (6105, 'BUSINESS_USER'), (6106, 'BUSINESS_USER'), (6107, 'ORG_ADMIN'), (6108, 'BUSINESS_USER'), (6110, 'BUSINESS_USER'),
        (6111, 'BUSINESS_USER');
 
 insert into workflow.approval_request (id, organization_id, subject_type, subject_ref, title, body, drafter_id,

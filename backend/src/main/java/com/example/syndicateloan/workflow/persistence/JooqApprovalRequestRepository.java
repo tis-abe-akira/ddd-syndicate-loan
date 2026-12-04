@@ -189,6 +189,15 @@ public class JooqApprovalRequestRepository implements ApprovalRequestRepository 
     }
 
     @Override
+    public boolean involves(long requestId, long userId) {
+        // UC-030 BR-001: the drafter, or a step of any round (consultee, approver or reportee).
+        return ctx.fetchExists(ctx.selectOne().from(APPROVAL_REQUEST)
+                        .where(APPROVAL_REQUEST.ID.eq(requestId)).and(APPROVAL_REQUEST.DRAFTER_ID.eq(userId)))
+                || ctx.fetchExists(ctx.selectOne().from(APPROVAL_STEP)
+                        .where(APPROVAL_STEP.REQUEST_ID.eq(requestId)).and(APPROVAL_STEP.ACTOR_ID.eq(userId)));
+    }
+
+    @Override
     public List<AssignedApproval> findAssigned(long userId) {
         // requests where the user has an undecided deciding step in the current round
         List<Long> ids = ctx.selectDistinct(APPROVAL_REQUEST.ID)
