@@ -13,6 +13,7 @@ import com.example.syndicateloan.syndicate.Deals;
 import com.example.syndicateloan.workflow.ApprovalDraft;
 import com.example.syndicateloan.workflow.ApprovalRequests;
 import com.example.syndicateloan.workflow.ApprovalSubject;
+import com.example.syndicateloan.workflow.Redraft;
 import com.example.syndicateloan.workflow.Resubmission;
 import com.example.syndicateloan.workflow.SubmittedApproval;
 import java.math.BigDecimal;
@@ -27,10 +28,10 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * UC-015 step 7、8: 組成中のファシリティを、組成の稟議にかける(UC-024 を含む)。A8、A10、BR-005、BR-010 の起案の部分。
  * UC-015 A11: 差し戻された組成の稟議を、直したファシリティの内容で再申請する(UC-028 を含む)。
+ * UC-015 A4: 否決された組成の稟議を、条件を変えたファシリティで再起案する(UC-029 を含む)。
  *
  * <p>稟議の中身はファシリティから組み立て、画面からは受け取らない(UC-024 BR-007、#41)。
  * 承認・差し戻し・否決の後の処理(BR-006、BR-010 の後半)は {@link FormationApprovalOutcomeListener} が持つ。
- * 否決後の再起案(A4、UC-029)の入口は、まだない(#31)。
  */
 @Service
 @Transactional(readOnly = true)
@@ -94,6 +95,29 @@ public class FacilityApprovalService {
         SubmittedApproval submitted = approvals.resubmit(new Resubmission(subject(deal, facility),
                 command.requestId(), command.requestVersion(), command.routeRuleId(), command.routeRuleVersion(),
                 command.title(), command.body(), command.steps()), user);
+        return putUnderApproval(deal, facility, submitted);
+    }
+
+    /** UC-015 A4(UC-029 step 1〜5): 否決された組成の稟議の再起案を始め、直したファシリティで案を示す。 */
+    public FormationRedraftProposal proposeRedraft(long dealId, ActingUser user) {
+        DealForFormation deal = visibleDeal(deals.findForFormation(dealId), dealId, user);
+        if (deal.status().isClosed()) {
+            throw new BusinessRuleException("融資案件が取下げか謝絶になったため、組成の稟議を再起案できません。");
+        }
+        Facility facility = draftFacility(deal);
+        return new FormationRedraftProposal(facility.id(), facility.version(),
+                approvals.proposeRedraft(subject(deal, facility), user));
+    }
+
+    /** UC-015 A4、step 8: 否決された組成の稟議を再起案し、融資案件を組成中にする。 */
+    @Transactional(noRollbackFor = BusinessRuleException.class)
+    public SubmittedApproval redraft(FormationRedraftCommand command, ActingUser user) {
+        DealForFormation deal = lockOpenDeal(command.dealId(), user);
+        Facility facility = facilityAt(deal, command.facilityVersion());
+        // UC-015 BR-005: the conditions compared on redraft come from the revised facility.
+        SubmittedApproval submitted = approvals.redraft(new Redraft(subject(deal, facility),
+                command.rejectedRequestId(), command.routeRuleId(), command.routeRuleVersion(), command.title(),
+                command.body(), command.steps()), user);
         return putUnderApproval(deal, facility, submitted);
     }
 

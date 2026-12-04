@@ -15,6 +15,8 @@ import com.example.syndicateloan.workflow.ApprovalRequests;
 import com.example.syndicateloan.workflow.ApprovalStatus;
 import com.example.syndicateloan.workflow.ApprovalSubject;
 import com.example.syndicateloan.workflow.ProposedRoute;
+import com.example.syndicateloan.workflow.Redraft;
+import com.example.syndicateloan.workflow.RedraftProposal;
 import com.example.syndicateloan.workflow.Resubmission;
 import com.example.syndicateloan.workflow.ResubmissionProposal;
 import com.example.syndicateloan.workflow.StepKind;
@@ -43,6 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * UC-024 稟議を起案する: step 1〜10 と A1〜A6(A7 は呼び出し側が何も呼ばないことで満たす)。
  * UC-028 差し戻された稟議を再申請する: step 1〜10 と A1〜A6(A7 も同じ)。
+ * UC-029 否決された稟議を再起案する: step 1〜11 と A1〜A6、A8(A7 も同じ)。
  * 業務のユースケースが、稟議の中身(種類・対象・経路属性・条件・件名の案)を決めて呼ぶ(#41)。
  */
 @Service
@@ -145,6 +148,88 @@ public class ApprovalRequestService implements ApprovalRequests {
                 subject.conditions(), steps));
         requestFirstDecisions(state.id(), drafter, subject, title, steps);
         return submitted(state.id(), status, steps);
+    }
+
+    /** UC-029 step 1〜5: 否決された稟議の再起案を始め、否決された稟議と変えた条件、承認経路の案を示す。 */
+    @Override
+    public RedraftProposal proposeRedraft(ApprovalSubject subject, ActingUser drafter) {
+        // UC-029 BR-005: any business user of the organization may redraft, not only the first drafter.
+        checkDrafter(drafter);
+        ApprovalRequestState rejected = rejected(subject, drafter);
+        List<String> changed = changedConditions(rejected, subject);
+        RouteRule rule = chooseRule(rules.findBySubjectType(drafter.organizationId(), subject.subjectType()), subject);
+        // UC-029 BR-006 / BR-007: the route as in UC-024, the title proposal from the business.
+        return new RedraftProposal(decisions.view(rejected.id(), drafter), changed,
+                new ProposedRoute(rule.id(), rule.version(), subject.titleProposal(),
+                        planner(rule, drafter).propose(members.activeMembers(drafter.organizationId()))));
+    }
+
+    /** UC-029 step 7〜10: 条件を変えた新しい稟議を、否決された稟議の再起案として申請する。 */
+    @Override
+    @Transactional
+    public SubmittedApproval redraft(Redraft redraft, ActingUser drafter) {
+        ApprovalSubject subject = redraft.subject();
+        checkDrafter(drafter);
+        // UC-029 A6: another request for the subject was drafted or redrafted after step 2.
+        requests.findLatest(drafter.organizationId(), subject.subjectType(), subject.subjectRef())
+                .filter(latest -> latest.id() > redraft.rejectedRequestId())
+                .ifPresent(latest -> {
+                    throw new ApprovalConcurrentChangeException(
+                            "同じ対象の稟議が、別の操作で起案されました。再起案をやり直してください。");
+                });
+        // UC-029 BR-009: BR-001 and BR-002 hold again when the request is submitted (A8).
+        ApprovalRequestState rejected = rejected(subject, drafter);
+        if (rejected.id() != redraft.rejectedRequestId()) {
+            throw new ApprovalConcurrentChangeException("否決された稟議が、別の操作で変わりました。再起案をやり直してください。");
+        }
+        changedConditions(rejected, subject);
+        RouteRule rule = lockRule(subject, drafter, redraft.routeRuleId(), redraft.routeRuleVersion());
+        List<RouteStep> steps = validated(rule, drafter, redraft.title(), redraft.steps());
+
+        // UC-029 BR-008 (UC-024 BR-008): in consultation when there are consultees, otherwise in approval.
+        ApprovalStatus status = firstStatus(steps);
+        String title = redraft.title().strip();
+        // UC-029 BR-007: a new request from round 1 with the values the business set.
+        // UC-029 BR-010: recorded with its drafter, time and the rejected request it comes from.
+        long id = requests.insert(new NewApprovalRequest(drafter.organizationId(), subject, title, redraft.body(),
+                drafter.userId(), rule.id(), status, LocalDateTime.now(clock), steps, rejected.id()));
+        requestFirstDecisions(id, drafter, subject, title, steps);
+        return submitted(id, status, steps);
+    }
+
+    // UC-029 BR-001: only when the latest request for the subject was rejected.
+    // UC-029 BR-003: compared with that latest rejection only.
+    // UC-029 BR-004: no waiting period after the rejection.
+    private ApprovalRequestState rejected(ApprovalSubject subject, ActingUser drafter) {
+        LatestRequest latest = requests.findLatest(drafter.organizationId(), subject.subjectType(),
+                        subject.subjectRef())
+                .orElseThrow(() -> new ApprovalNotAllowedException(Reason.NOT_REJECTED, null,
+                        "否決された稟議がありません。稟議を起案してください。"));
+        return switch (latest.status()) {
+            case REJECTED -> requests.find(latest.id(), false).orElseThrow();
+            // UC-029 A1: what the latest request allows instead.
+            case IN_CONSULTATION, IN_APPROVAL -> throw new ApprovalNotAllowedException(Reason.IN_PROGRESS,
+                    latest.id(), "同じ対象の稟議が進んでいるため、再起案できません。");
+            case DRAFT -> throw new ApprovalNotAllowedException(Reason.SENT_BACK, latest.id(),
+                    "同じ対象の稟議は差し戻されています。その稟議を直して再申請してください。");
+            case APPROVED -> throw new ApprovalNotAllowedException(Reason.NOT_REJECTED, latest.id(),
+                    "同じ対象の最後の稟議は否決されていません。稟議を起案してください。");
+        };
+    }
+
+    // UC-029 BR-002: the set of conditions differs from the rejected one in at least one name or value;
+    // title, body, route and route attributes do not count. A2 at step 3, A8 at step 8.
+    private static List<String> changedConditions(ApprovalRequestState rejected, ApprovalSubject subject) {
+        java.util.TreeSet<String> names = new java.util.TreeSet<>(rejected.conditions().keySet());
+        names.addAll(subject.conditions().keySet());
+        List<String> changed = names.stream()
+                .filter(name -> !Objects.equals(rejected.conditions().get(name), subject.conditions().get(name)))
+                .toList();
+        if (changed.isEmpty()) {
+            throw new ApprovalNotAllowedException(Reason.SAME_CONDITIONS, rejected.id(),
+                    "否決された稟議と同じ条件では、再起案できません。条件を変えてから再起案してください。");
+        }
+        return changed;
     }
 
     // UC-028 BR-001: only a sent-back request is resubmitted; UC-028 BR-002: by its own drafter.
