@@ -909,6 +909,104 @@ class UC015FormFacilityApiTest {
         assertProblem(proposeResubmission(DEAL_DRAFT, LEAD_ADMIN), 403, "/problems/forbidden");
     }
 
+    // ---------------------------------------------------------------- A4: 否決された組成の稟議を起案し直す
+
+    @Test
+    @UseCase(id = "UC-015", scenario = "A4: 否決された組成の稟議を起案し直す",
+            businessRules = {"BR-005", "BR-006", "BR-007", "BR-010"})
+    void redrafts_the_rejected_formation_request_after_the_facility_was_revised() {
+        long rejectedId = submitAndDecide("REJECT", "条件が合わない");
+        // A3: 否決されたファシリティを直す(出資者 A を 9千万円、リード銀行を 1千万円に)
+        assertThat(form(DEAL_DRAFT, LEAD_USER, fingerprint(DEAL_DRAFT), facilityVersion(),
+                Map.of(INVESTOR_A, "90000000", INVESTOR_B, "0"), "10000000", "2027-01-04", "2027-12-30"))
+                .hasStatusOk();
+
+        // UC-029 step 2〜5: 否決された稟議と、変えた条件、承認経路の案
+        MvcTestResult proposal = proposeRedraft(DEAL_DRAFT, LEAD_USER);
+        assertThat(proposal).hasStatusOk();
+        var json = assertThat(proposal).bodyJson();
+        json.extractingPath("$.rejectedRequestId").asNumber().isEqualTo((int) rejectedId);
+        json.extractingPath("$.rejectedSteps[0].decision").asString().isEqualTo("REJECTED");
+        json.extractingPath("$.rejectedSteps[0].comment").asString().isEqualTo("条件が合わない");
+        json.extractingPath("$.rejectedConditions.shares").asString().isEqualTo("9001=20000000;9002=80000000");
+        json.extractingPath("$.changedConditions").asArray().containsExactly("shares");
+        json.extractingPath("$.routeRuleId").asNumber().isEqualTo(9501);
+
+        MvcTestResult result = redraft(DEAL_DRAFT, LEAD_USER, jsonInt(proposal, "$.facilityVersion"), rejectedId);
+
+        // step 8: 新しい稟議で、融資案件は組成中、ファシリティはその稟議にかかっている(BR-007、BR-010)
+        assertThat(result).hasStatus(201);
+        long newId = jsonInt(result, "$.requestId");
+        assertThat(newId).isNotEqualTo(rejectedId);
+        assertThat(jdbc.queryForObject("select redrafted_from_id from workflow.approval_request where id = ?",
+                Long.class, newId)).isEqualTo(rejectedId);
+        assertThat(jdbc.queryForObject("select approval_request_id from facility.facility where id = 9301",
+                Long.class)).isEqualTo(newId);
+        assertThat(jdbc.queryForObject("select status from syndicate.deal where id = ?", String.class, DEAL_DRAFT))
+                .isEqualTo("FORMING");
+        // 否決された稟議はそのまま
+        assertThat(jdbc.queryForObject("select status from workflow.approval_request where id = ?", String.class,
+                rejectedId)).isEqualTo("REJECTED");
+    }
+
+    @Test
+    @UseCase(id = "UC-015", scenario = "A4: 否決された組成の稟議を起案し直す", businessRules = {"BR-005"})
+    void refuses_to_redraft_a_formation_request_whose_facility_was_not_changed() {
+        submitAndDecide("REJECT", "条件が合わない");
+
+        // UC-029 A2: ファシリティを直していないので、稟議の条件(持分・期間・通貨)が同じ
+        MvcTestResult result = proposeRedraft(DEAL_DRAFT, LEAD_USER);
+
+        assertProblem(result, 409, "/problems/approval-not-allowed");
+        assertThat(result).bodyJson().extractingPath("$.reason").asString().isEqualTo("SAME_CONDITIONS");
+    }
+
+    @Test
+    @UseCase(id = "UC-015", scenario = "A4: 否決された組成の稟議を起案し直す", requirements = {"NFR-007"})
+    void hides_the_redraft_from_other_banks_and_non_business_users() {
+        submitAndDecide("REJECT", "条件が合わない");
+
+        assertProblem(proposeRedraft(DEAL_DRAFT, OTHER_BANK_USER), 404, "/problems/not-found");
+        assertProblem(proposeRedraft(DEAL_DRAFT, LEAD_ADMIN), 403, "/problems/forbidden");
+    }
+
+    private MvcTestResult proposeRedraft(long dealId, long userId) {
+        return mvc.get().uri("/api/deals/{id}/facility/approval-redraft-proposal", dealId)
+                .header("X-Acting-User", String.valueOf(userId)).exchange();
+    }
+
+    private MvcTestResult redraft(long dealId, long userId, int facilityVersion, long rejectedRequestId) {
+        return mvc.post().uri("/api/deals/{id}/facility/approval-redraft", dealId)
+                .header("X-Acting-User", String.valueOf(userId))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"facilityVersion": %d, "rejectedRequestId": %d,
+                         "routeRuleId": 9501, "routeRuleVersion": 0, "title": "条件を変えた組成の稟議", "body": "本文",
+                         "steps": [{"kind": "MAIN", "order": 1, "userId": 9111},
+                                   {"kind": "MAIN", "order": 2, "userId": 9112}]}
+                        """.formatted(facilityVersion, rejectedRequestId))
+                .exchange();
+    }
+
+    /** DEAL_DRAFT の組成の稟議を申請し、課長が decision で判断する。融資案件は組成準備中に戻る。稟議の id を返す。 */
+    private long submitAndDecide(String decision, String comment) {
+        assertThat(submitFormationRequest(DEAL_DRAFT, LEAD_USER, 3, LEAD_DIRECTOR)).hasStatus(201);
+        long requestId = jdbc.queryForObject("select approval_request_id from facility.facility where id = 9301",
+                Long.class);
+        int version = jdbc.queryForObject("select version from workflow.approval_request where id = ?",
+                Integer.class, requestId);
+        assertThat(mvc.post().uri("/api/approval-requests/{id}/decisions", requestId)
+                .header("X-Acting-User", String.valueOf(LEAD_MANAGER))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"decision": "%s", "comment": "%s", "viewedVersion": %d}
+                        """.formatted(decision, comment, version))
+                .exchange()).hasStatusOk();
+        assertThat(jdbc.queryForObject("select status from syndicate.deal where id = ?", String.class, DEAL_DRAFT))
+                .isEqualTo("PREPARING");
+        return requestId;
+    }
+
     /** DEAL_DRAFT の組成の稟議を申請し、課長が差し戻す。融資案件は組成準備中に戻る。稟議の id を返す。 */
     private long submitAndSendBack() {
         assertThat(submitFormationRequest(DEAL_DRAFT, LEAD_USER, 3, LEAD_DIRECTOR)).hasStatus(201);

@@ -1,6 +1,6 @@
 package com.example.syndicateloan.workflow;
 
-/** UC-024 A1、A2、A3、UC-028 A1、A2、A3: 今は起案(再申請)できない。何も登録していない。 */
+/** UC-024 A1、A2、A3、UC-028 A1〜A3、UC-029 A1〜A3・A8: 今は起案(再申請、再起案)できない。何も登録していない。 */
 public class ApprovalNotAllowedException extends RuntimeException {
 
     /** 起案できない理由。 */
@@ -16,7 +16,11 @@ public class ApprovalNotAllowedException extends RuntimeException {
         /** UC-028 A1: 同じ対象に、再申請できる差し戻された稟議がない。 */
         NOT_SENT_BACK,
         /** UC-028 A2: 差し戻された稟議の起案者でない。 */
-        NOT_DRAFTER
+        NOT_DRAFTER,
+        /** UC-029 A1: 同じ対象の最後の稟議が否決されていない(承認済か、稟議がない)。 */
+        NOT_REJECTED,
+        /** UC-029 A2、A8: 稟議の条件が、否決された稟議の条件とすべて同じ。 */
+        SAME_CONDITIONS
     }
 
     private final Reason reason;

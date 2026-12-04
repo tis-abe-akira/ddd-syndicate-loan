@@ -64,6 +64,8 @@ public class JooqApprovalRequestRepository implements ApprovalRequestRepository 
                     .set(APPROVAL_REQUEST.BODY, request.body())
                     .set(APPROVAL_REQUEST.DRAFTER_ID, request.drafterId())
                     .set(APPROVAL_REQUEST.ROUTE_RULE_ID, request.routeRuleId())
+                    // UC-029 BR-003 / BR-010: link the redraft to its rejected request (unique: once each)
+                    .set(APPROVAL_REQUEST.REDRAFTED_FROM_ID, request.redraftedFromId())
                     .set(APPROVAL_REQUEST.STATUS, request.status().name())
                     .set(APPROVAL_REQUEST.ROUND, request.round())
                     .set(APPROVAL_REQUEST.SUBMITTED_AT, request.submittedAt())

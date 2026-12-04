@@ -17,6 +17,7 @@ import java.util.List;
  * @param status         状態(合議中か承認中)
  * @param submittedAt    申請の日時
  * @param steps          承認経路
+ * @param redraftedFromId 再起案の元の否決された稟議(UC-029)。再起案でなければ null
  */
 public record NewApprovalRequest(
         long organizationId,
@@ -27,10 +28,17 @@ public record NewApprovalRequest(
         long routeRuleId,
         ApprovalStatus status,
         LocalDateTime submittedAt,
-        List<RouteStep> steps) {
+        List<RouteStep> steps,
+        Long redraftedFromId) {
 
     public NewApprovalRequest {
         steps = List.copyOf(steps);
+    }
+
+    /** 再起案でない稟議(UC-024)。 */
+    public NewApprovalRequest(long organizationId, ApprovalSubject subject, String title, String body, long drafterId,
+            long routeRuleId, ApprovalStatus status, LocalDateTime submittedAt, List<RouteStep> steps) {
+        this(organizationId, subject, title, body, drafterId, routeRuleId, status, submittedAt, steps, null);
     }
 
     /** 申請の回数。最初の申請は1。 */

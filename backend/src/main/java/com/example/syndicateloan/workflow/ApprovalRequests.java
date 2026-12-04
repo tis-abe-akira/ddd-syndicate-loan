@@ -43,4 +43,22 @@ public interface ApprovalRequests {
      * @throws ApprovalConcurrentChangeException  UC-028 A6(稟議か規則が変わった。合う規則がなくなった場合も)
      */
     SubmittedApproval resubmit(Resubmission resubmission, ActingUser drafter);
+
+    /**
+     * UC-029 step 1〜5: 否決された稟議の再起案を始め、否決された稟議と変えた条件、承認経路の案を示す。何も登録しない。
+     *
+     * @throws ApprovalForbiddenException  起案者が業務ユーザーでない(前提条件)
+     * @throws ApprovalNotAllowedException UC-029 A1、A2、A3
+     */
+    RedraftProposal proposeRedraft(ApprovalSubject subject, ActingUser drafter);
+
+    /**
+     * UC-029 step 7〜10: 条件を変えた新しい稟議を、否決された稟議の再起案として申請する。
+     *
+     * @throws ApprovalForbiddenException         起案者が業務ユーザーでない(前提条件)
+     * @throws ApprovalNotAllowedException        UC-029 A1、A8
+     * @throws InvalidApprovalDraftException      UC-029 A5(A6 で利用者が無効になったか職位が変わった段も)
+     * @throws ApprovalConcurrentChangeException  UC-029 A6
+     */
+    SubmittedApproval redraft(Redraft redraft, ActingUser drafter);
 }
