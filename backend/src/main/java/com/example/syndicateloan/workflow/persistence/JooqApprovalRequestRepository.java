@@ -23,6 +23,7 @@ import com.example.syndicateloan.workflow.domain.ResubmittedRound;
 import com.example.syndicateloan.workflow.domain.RouteStep;
 import java.util.Optional;
 import org.jooq.DSLContext;
+import org.jooq.impl.DSL;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,7 +47,13 @@ public class JooqApprovalRequestRepository implements ApprovalRequestRepository 
                 .where(APPROVAL_REQUEST.ORGANIZATION_ID.eq(organizationId))
                 .and(APPROVAL_REQUEST.SUBJECT_TYPE.eq(subjectType))
                 .and(APPROVAL_REQUEST.SUBJECT_REF.eq(subjectRef))
-                .orderBy(APPROVAL_REQUEST.ID.desc())
+                // The id does not tell the order: the sequence caches values per connection. At most one
+                // request per subject is undecided or sent back (UC-024 BR-009), so it is the latest when it
+                // exists; otherwise the latest is the one decided last (UC-029 BR-001 / BR-003).
+                .orderBy(DSL.when(APPROVAL_REQUEST.STATUS.in(ApprovalStatus.DRAFT.name(),
+                                ApprovalStatus.IN_CONSULTATION.name(), ApprovalStatus.IN_APPROVAL.name()), 0)
+                                .otherwise(1),
+                        APPROVAL_REQUEST.DECIDED_AT.desc().nullsLast(), APPROVAL_REQUEST.ID.desc())
                 .limit(1)
                 .fetchOptional(row -> new LatestRequest(row.value1(), ApprovalStatus.valueOf(row.value2())));
     }

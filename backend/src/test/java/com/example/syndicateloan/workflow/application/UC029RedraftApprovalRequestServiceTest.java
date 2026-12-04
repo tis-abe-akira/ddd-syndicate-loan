@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 
+import com.example.syndicateloan.notification.domain.NoticeRepository;
 import com.example.syndicateloan.organization.ActingUser;
 import com.example.syndicateloan.usecase.UseCase;
 import com.example.syndicateloan.workflow.ApprovalConcurrentChangeException;
@@ -41,8 +44,11 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
@@ -95,6 +101,10 @@ class UC029RedraftApprovalRequestServiceTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    /** お知らせの記録は本物を包んだスパイ。失敗させたいテストだけが失敗させる。 */
+    @MockitoSpyBean
+    private NoticeRepository noticeRepository;
+
     // ---------------------------------------------------------------- Main success scenario
 
     @Test
@@ -137,12 +147,19 @@ class UC029RedraftApprovalRequestServiceTest {
 
         assertThat(submitted.requestId()).isNotEqualTo(REJECTED);
         assertThat(submitted.status()).isEqualTo(ApprovalStatus.IN_CONSULTATION);
+        // step 11: 申請した稟議の承認経路。既定のない部長の段は差し替えた段と分かる
+        assertThat(submitted.steps()).extracting(SubmittedApproval.Step::kind, SubmittedApproval.Step::userId,
+                        SubmittedApproval.Step::autoAssigned)
+                .containsExactly(tuple(StepKind.CONSULTATION, REVIEWER, true), tuple(StepKind.MAIN, MANAGER, true),
+                        tuple(StepKind.MAIN, DIRECTOR, false));
         Map<String, Object> request = jdbc.queryForMap("select * from workflow.approval_request where id = ?",
                 submitted.requestId());
         // step 9、BR-010: 新しい稟議を再起案の元に結び付け、起案者と日時を記録する。回は 1(BR-007)
         assertThat(request).containsEntry("redrafted_from_id", REJECTED)
                 .containsEntry("drafter_id", 5102L)
                 .containsEntry("title", "直した稟議")
+                .containsEntry("body", "本文")
+                .containsEntry("subject_type", "UC029_TYPE")
                 .containsEntry("subject_ref", "deal:1")
                 .containsEntry("route_rule_id", 5501L)
                 .containsEntry("round", 1)
@@ -151,13 +168,19 @@ class UC029RedraftApprovalRequestServiceTest {
         assertThat(jdbc.queryForList("select name || '=' || value from workflow.approval_condition"
                 + " where request_id = ? order by name", String.class, submitted.requestId()))
                 .containsExactly("currency=JPY", "term_months=48");
-        assertThat(jdbc.queryForList("select decision from workflow.approval_step where request_id = ? order by id",
-                String.class, submitted.requestId())).containsExactly("PENDING", "PENDING", "PENDING");
+        assertThat(jdbc.queryForObject("select value from workflow.approval_attribute where request_id = ?"
+                + " and name = 'amount'", BigDecimal.class, submitted.requestId())).isEqualByComparingTo(AMOUNT);
+        assertThat(jdbc.queryForList("select decision || ':' || auto_assigned from workflow.approval_step"
+                + " where request_id = ? order by id", String.class, submitted.requestId()))
+                .containsExactly("PENDING:true", "PENDING:true", "PENDING:false");
         // BR-008: 合議先の全員に判断の依頼
         assertThat(notices()).containsExactly(REVIEWER + ":CONSULTATION_REQUESTED");
-        // 否決された稟議は変わらない
+        // 否決された稟議と、その段の判断とコメントは変わらない
         assertThat(jdbc.queryForObject("select status from workflow.approval_request where id = ?", String.class,
                 REJECTED)).isEqualTo("REJECTED");
+        assertThat(jdbc.queryForList("select decision || ':' || coalesce(comment, '') from workflow.approval_step"
+                + " where request_id = ? order by id", String.class, REJECTED))
+                .containsExactly("APPROVED:異議なし", "REJECTED:条件が合わない", "SKIPPED:");
     }
 
     @Test
@@ -227,14 +250,73 @@ class UC029RedraftApprovalRequestServiceTest {
         RedraftProposal proposal = approvals.proposeRedraft(subject, DRAFTER);
         approvals.redraft(redraft(subject, proposal, "一度めの再起案", defaultSteps()), DRAFTER);
 
-        assertThat(jdbc.queryForObject("select count(*) from workflow.approval_request where redrafted_from_id = ?",
-                Integer.class, REJECTED)).isEqualTo(1);
-
-        // 同じ否決からもう一度再起案する(別の画面から): 同じ対象の稟議が別の操作で起案された。
-        // テストデータの id は本体のシーケンスより大きいので、ここではデータベースの一意制約
-        // (再起案の元は一度だけ)が止める。そのあとテストのトランザクションは使えないので、ここで終える。
+        // 同じ否決からもう一度再起案する(別の画面から): 同じ対象の稟議が別の操作で起案された
         assertThatThrownBy(() -> approvals.redraft(redraft(subject, proposal, "二度めの再起案", defaultSteps()),
                 ANOTHER_DRAFTER)).isInstanceOf(ApprovalConcurrentChangeException.class);
+        assertThat(jdbc.queryForObject("select count(*) from workflow.approval_request where redrafted_from_id = ?",
+                Integer.class, REJECTED)).isEqualTo(1);
+    }
+
+    @Test
+    @UseCase(id = "UC-029", scenario = "Main Success Scenario", businessRules = {"BR-001", "BR-003"})
+    void compares_with_a_redraft_rejected_again_even_when_its_id_is_smaller() {
+        // 再起案した稟議の id は本体のシーケンスから振られ、テストデータの否決(5201)より小さい。
+        // id の大きさではなく、最後に否決された稟議と比べる
+        ApprovalSubject first = subject("deal:1", "48");
+        long redrafted = approvals.redraft(redraft(first, approvals.proposeRedraft(first, DRAFTER), "一度めの再起案",
+                defaultSteps()), DRAFTER).requestId();
+        jdbc.update("update workflow.approval_request set status = 'REJECTED', decided_at = timestamp"
+                + " '2026-12-01 10:00:00' where id = ?", redrafted);
+
+        assertReason(() -> approvals.proposeRedraft(subject("deal:1", "48"), DRAFTER), Reason.SAME_CONDITIONS,
+                redrafted);
+        assertThat(approvals.proposeRedraft(subject("deal:1", "60"), DRAFTER).rejected().id()).isEqualTo(redrafted);
+    }
+
+    @Test
+    @UseCase(id = "UC-029", scenario = "Main Success Scenario", businessRules = {"BR-006", "BR-008"})
+    void starts_in_approval_and_asks_only_the_first_approver_without_consultees() {
+        ApprovalSubject subject = subject("deal:1", "48");
+        RedraftProposal proposal = approvals.proposeRedraft(subject, DRAFTER);
+
+        // UC-024 BR-003: 起案者は合議先を削れる
+        SubmittedApproval submitted = approvals.redraft(redraft(subject, proposal, "直した稟議",
+                List.of(main(1, MANAGER), main(2, DIRECTOR))), DRAFTER);
+
+        assertThat(submitted.status()).isEqualTo(ApprovalStatus.IN_APPROVAL);
+        assertThat(notices()).containsExactly(MANAGER + ":APPROVAL_REQUESTED");
+    }
+
+    /**
+     * 新しい稟議を登録した後で、判断の依頼のお知らせを記録できずに失敗する(Failure Postconditions)。
+     * 取り消しはテストのトランザクションの外でしか確かめられないので、このテストはトランザクションを持たない。
+     */
+    @Test
+    @UseCase(id = "UC-029", scenario = "Failure Postconditions", businessRules = {"BR-010"})
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void registers_nothing_when_the_notice_cannot_be_recorded_after_the_request_was_registered() {
+        ApprovalSubject subject = subject("deal:1", "48");
+        RedraftProposal proposal = approvals.proposeRedraft(subject, DRAFTER);
+        doThrow(new DataAccessResourceFailureException("お知らせを記録できない")).when(noticeRepository).insert(any());
+        try {
+            assertThatThrownBy(() -> approvals.redraft(redraft(subject, proposal, "直した稟議", defaultSteps()),
+                    DRAFTER)).isInstanceOf(DataAccessResourceFailureException.class);
+
+            // 稟議も、承認経路も、経路属性と条件も、再起案の元の結び付きも、お知らせも残らない
+            assertThat(count()).isEqualTo(7);
+            assertThat(jdbc.queryForObject("select count(*) from workflow.approval_request where redrafted_from_id = ?",
+                    Integer.class, REJECTED)).isZero();
+            assertThat(notices()).isEmpty();
+        } finally {
+            // 取り消されなかった場合でも、他のテストのためにテストデータを元に戻す
+            String redrafts = "select id from workflow.approval_request where redrafted_from_id = " + REJECTED;
+            jdbc.update("delete from workflow.approval_step where request_id in (" + redrafts + ")");
+            jdbc.update("delete from workflow.approval_attribute where request_id in (" + redrafts + ")");
+            jdbc.update("delete from workflow.approval_condition where request_id in (" + redrafts + ")");
+            jdbc.update("delete from notification.notice where subject_ref in (select 'approval-request:' || id"
+                    + " from workflow.approval_request where redrafted_from_id = " + REJECTED + ")");
+            jdbc.update("delete from workflow.approval_request where redrafted_from_id = ?", REJECTED);
+        }
     }
 
     // ---------------------------------------------------------------- A4、A5、A6、A8
@@ -292,6 +374,39 @@ class UC029RedraftApprovalRequestServiceTest {
                 DRAFTER)).isInstanceOf(ApprovalConcurrentChangeException.class);
         assertThat(count()).isEqualTo(8);
         assertThat(notices()).isEmpty();
+    }
+
+    @Test
+    @UseCase(id = "UC-029", scenario = "A6: 再起案の間に規則か同じ対象の稟議が変わった", businessRules = {"BR-006"},
+            requirements = {"NFR-003"})
+    void shows_a_step_to_fix_when_its_user_became_inactive_after_the_route_was_shown() {
+        ApprovalSubject subject = subject("deal:1", "48");
+        RedraftProposal proposal = approvals.proposeRedraft(subject, DRAFTER);
+        jdbc.update("update organization.app_user set active = false where id = ?", MANAGER);
+
+        InvalidApprovalDraftException e = catchThrowableOfType(InvalidApprovalDraftException.class,
+                () -> approvals.redraft(redraft(subject, proposal, "直した稟議", defaultSteps()), DRAFTER));
+
+        // A6: 承認経路の利用者が無効になったら、A5 で直すべき段として示す
+        assertThat(e).isNotNull();
+        assertThat(e.errors()).extracting(DraftError::field).containsExactly("steps[1]");
+        assertThat(count()).isEqualTo(7);
+    }
+
+    @Test
+    @UseCase(id = "UC-029", scenario = "A6: 再起案の間に規則か同じ対象の稟議が変わった", businessRules = {"BR-006"},
+            requirements = {"NFR-003"})
+    void shows_a_step_to_fix_when_its_user_lost_the_position_after_the_route_was_shown() {
+        ApprovalSubject subject = subject("deal:1", "48");
+        RedraftProposal proposal = approvals.proposeRedraft(subject, DRAFTER);
+        jdbc.update("update organization.app_user set position_id = 5601 where id = ?", MANAGER); // 課長 → 担当
+
+        InvalidApprovalDraftException e = catchThrowableOfType(InvalidApprovalDraftException.class,
+                () -> approvals.redraft(redraft(subject, proposal, "直した稟議", defaultSteps()), DRAFTER));
+
+        assertThat(e).isNotNull();
+        assertThat(e.errors()).extracting(DraftError::field).containsExactly("steps[1]");
+        assertThat(count()).isEqualTo(7);
     }
 
     @Test
