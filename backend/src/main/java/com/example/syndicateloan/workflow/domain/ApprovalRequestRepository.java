@@ -7,7 +7,10 @@ import java.util.Optional;
 /** 稟議のポート。 */
 public interface ApprovalRequestRepository {
 
-    /** 同じ利用組織・稟議の種類・稟議の対象の、最後に登録した稟議。 */
+    /**
+     * 同じ利用組織・稟議の種類・稟議の対象の、最後の稟議。判断の途中か差し戻された稟議があればそれ
+     * (一つまで、UC-024 BR-009)、なければ最後に承認か否決された稟議。id の大きさでは決めない。
+     */
     Optional<LatestRequest> findLatest(long organizationId, String subjectType, String subjectRef);
 
     /**

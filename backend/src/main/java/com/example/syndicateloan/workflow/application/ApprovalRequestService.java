@@ -170,9 +170,10 @@ public class ApprovalRequestService implements ApprovalRequests {
     public SubmittedApproval redraft(Redraft redraft, ActingUser drafter) {
         ApprovalSubject subject = redraft.subject();
         checkDrafter(drafter);
-        // UC-029 A6: another request for the subject was drafted or redrafted after step 2.
+        // UC-029 A6: the rejected request shown at step 2 is no longer the latest for the subject,
+        // because another request was drafted or redrafted since.
         requests.findLatest(drafter.organizationId(), subject.subjectType(), subject.subjectRef())
-                .filter(latest -> latest.id() > redraft.rejectedRequestId())
+                .filter(latest -> latest.id() != redraft.rejectedRequestId())
                 .ifPresent(latest -> {
                     throw new ApprovalConcurrentChangeException(
                             "同じ対象の稟議が、別の操作で起案されました。再起案をやり直してください。");
