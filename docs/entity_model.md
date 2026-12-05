@@ -247,6 +247,7 @@ erDiagram
 | decision      | 判断                                                 | String    | 20               | Not Null, Values: PENDING, APPROVED, SENT_BACK, REJECTED, NOTIFIED, SKIPPED |
 | comment       | 判断のコメント                                       | String    | 2000             | Optional                                                            |
 | decided_at    | 判断した日時                                         | DateTime  | -                | Optional                                                            |
+| confirmed_at  | 報告先が報告を確認した日時                           | DateTime  | -                | Optional                                                            |
 
 #### Constraints
 
@@ -256,6 +257,7 @@ erDiagram
 - REPORT の段の decision は PENDING か NOTIFIED、それ以外の段は NOTIFIED にならない。
 - 段の誰かが差し戻しか否決をしたら、同じ round のまだ判断していない CONSULTATION と MAIN の段は SKIPPED になる。REPORT の段は PENDING のまま残る(UC-025・UC-026 BR-003、BR-004)。
 - decision が PENDING でなく SKIPPED でもなければ decided_at がある。
+- confirmed_at を持てるのは、decision が NOTIFIED の REPORT の段だけ。一度記録したら変えない(UC-027 BR-001、BR-003)。
 
 ### NOTICE
 
