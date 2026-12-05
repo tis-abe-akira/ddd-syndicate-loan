@@ -2,18 +2,18 @@
   "version": 1,
   "findings": [
     {
-      "fingerprint": "3dead9fcd14000bb6ce82e74ec83e05af70db8b1",
+      "fingerprint": "2896a4baec5feb7aa2006032b49f6b91559ed8d3",
       "code": "SPEC_CHANGED_AFTER_STATUS",
       "path": "use_cases/UC-025-稟議に合議する.md",
       "element": "UC-025",
-      "message": "UC-025 is Tested, but the specification changed after that status was set in 71d4f05; run the coverage audit again (state e330b19a)"
+      "message": "UC-025 is Tested, but the specification changed after that status was set in 71d4f05; run the coverage audit again (state 90faeccf)"
     },
     {
-      "fingerprint": "aa6d242d6ef43534e9184b377f26fe8ff4e8b190",
+      "fingerprint": "51ac5c3e5c9f01e746fb9c183eb95d478d816be0",
       "code": "SPEC_CHANGED_AFTER_STATUS",
       "path": "use_cases/UC-026-稟議を承認する.md",
       "element": "UC-026",
-      "message": "UC-026 is Tested, but the specification changed after that status was set in 71d4f05; run the coverage audit again (state 7dc72231)"
+      "message": "UC-026 is Tested, but the specification changed after that status was set in 71d4f05; run the coverage audit again (state d8dbd5a6)"
     }
   ]
 }

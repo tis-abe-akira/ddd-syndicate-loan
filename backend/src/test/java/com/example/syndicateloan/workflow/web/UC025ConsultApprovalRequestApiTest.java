@@ -67,6 +67,7 @@ class UC025ConsultApprovalRequestApiTest {
     static final long MAIN_2 = 6105;
     static final long REPORTER = 6106;
     static final long ORG_ADMIN = 6107;
+    static final long OUTSIDER = 6108; // 同じ利用組織の業務ユーザーだが、稟議に関わっていない
     static final long OTHER_BANK = 6110;
     static final long INVESTOR = 6111;
 
@@ -288,6 +289,15 @@ class UC025ConsultApprovalRequestApiTest {
         assertProblem(open(6201, OTHER_BANK), 404, "/problems/not-found");
         assertProblem(decide(6201, OTHER_BANK, "APPROVE", null, 0), 404, "/problems/not-found");
         assertProblem(open(999_999, CONSULT_A), 404, "/problems/not-found");
+        assertThat(status(6201)).isEqualTo("IN_CONSULTATION");
+    }
+
+    @Test
+    @UseCase(id = "UC-025", scenario = "A1: 稟議が見つからない", requirements = {"NFR-007"})
+    void hides_a_request_the_user_is_not_involved_in() {
+        // UC-030 BR-001 と揃える: 同じ利用組織でも、関わっていない稟議は存在も分からない
+        assertProblem(open(6201, OUTSIDER), 404, "/problems/not-found");
+        assertProblem(decide(6201, OUTSIDER, "APPROVE", null, 0), 404, "/problems/not-found");
         assertThat(status(6201)).isEqualTo("IN_CONSULTATION");
     }
 

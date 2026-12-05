@@ -4,7 +4,6 @@ import com.example.syndicateloan.organization.ActingUser;
 import com.example.syndicateloan.organization.Member;
 import com.example.syndicateloan.organization.Members;
 import com.example.syndicateloan.workflow.ApprovalConcurrentChangeException;
-import com.example.syndicateloan.workflow.ApprovalDecisions;
 import com.example.syndicateloan.workflow.ApprovalDraft;
 import com.example.syndicateloan.workflow.ApprovalDraft.StepAssignment;
 import com.example.syndicateloan.workflow.ApprovalForbiddenException;
@@ -55,12 +54,12 @@ public class ApprovalRequestService implements ApprovalRequests {
     private final RouteRuleRepository rules;
     private final ApprovalRequestRepository requests;
     private final Members members;
-    private final ApprovalDecisions decisions;
+    private final ApprovalDecisionService decisions;
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
     public ApprovalRequestService(RouteRuleRepository rules, ApprovalRequestRepository requests, Members members,
-            ApprovalDecisions decisions, ApplicationEventPublisher events, Clock clock) {
+            ApprovalDecisionService decisions, ApplicationEventPublisher events, Clock clock) {
         this.rules = rules;
         this.requests = requests;
         this.members = members;
@@ -159,7 +158,7 @@ public class ApprovalRequestService implements ApprovalRequests {
         List<String> changed = changedConditions(rejected, subject);
         RouteRule rule = chooseRule(rules.findBySubjectType(drafter.organizationId(), subject.subjectType()), subject);
         // UC-029 BR-006 / BR-007: the route as in UC-024, the title proposal from the business.
-        return new RedraftProposal(decisions.view(rejected.id(), drafter), changed,
+        return new RedraftProposal(decisions.viewForRedraft(rejected.id(), drafter), changed,
                 new ProposedRoute(rule.id(), rule.version(), subject.titleProposal(),
                         planner(rule, drafter).propose(members.activeMembers(drafter.organizationId()))));
     }
