@@ -155,6 +155,16 @@ class UC030InquireApprovalRequestsApiTest {
 
     @Test
     @UseCase(id = "UC-030", scenario = "Main Success Scenario", businessRules = {"BR-004"})
+    void shows_the_report_step_of_the_current_round_ended_by_a_send_back_as_not_reported() {
+        // 3205 は今の回が差し戻しで終わり、再申請されていない(差し戻された状態)
+        var json = assertThat(history(3205, APPROVER)).bodyJson();
+
+        json.extractingPath("$.status").asString().isEqualTo("DRAFT");
+        json.extractingPath("$.rounds[0].steps[*].decision").asArray().containsExactly("SENT_BACK", "NOT_REPORTED");
+    }
+
+    @Test
+    @UseCase(id = "UC-030", scenario = "Main Success Scenario", businessRules = {"BR-004"})
     void shows_the_contents_of_an_approved_request() {
         var json = assertThat(history(3201, REPORTER)).bodyJson();
 

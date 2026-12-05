@@ -58,4 +58,5 @@ values (3301, 3201, 1, 'CONSULTATION', null, null, 3102, true, 'APPROVED', '異�
        (3331, 3204, 1, 'CONSULTATION', null, null, 3102, true, 'PENDING', null, null),
        (3332, 3204, 1, 'MAIN', 1, 3601, 3103, true, 'PENDING', null, null),
        (3341, 3205, 1, 'MAIN', 1, 3601, 3103, true, 'SENT_BACK', '直してください', timestamp '2026-11-28 12:00:00'),
+       (3342, 3205, 1, 'REPORT', null, null, 3102, true, 'PENDING', null, null),
        (3351, 3206, 1, 'MAIN', 1, null, 3110, true, 'PENDING', null, null);
