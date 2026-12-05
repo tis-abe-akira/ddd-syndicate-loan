@@ -17,7 +17,7 @@ column from the integration layer up, and `/use-case-coverage` searches for the 
 | Service     | Spring Boot 4.1 系(C-006)                                     | `spring-service`   | `spring-service-test`   | 各モジュールの `application` パッケージ(ドメイン型は `domain`) |
 | API         | Spring MVC の REST API                                        | `spring-rest`      | `spring-rest-test`      | 各モジュールの `web` パッケージ |
 | UI          | Vite + React + TypeScript + TanStack Router(C-008)            | –                  | –                       | `frontend/` |
-| E2E         | –                                                             | –                  | –                       | –        |
+| E2E         | Playwright(`@playwright/test`)                                | –                  | `playwright-e2e-test`   | `frontend/e2e/` |
 
 **Integration layer:**
 
@@ -26,6 +26,8 @@ column from the integration layer up, and `/use-case-coverage` searches for the 
 | UI                       | API       | `spring-rest-test` |
 | API                      | API       | `spring-rest-test` |
 | Service                  | Service   | `spring-service-test` |
+
+**E2E scope:** Use cases and test cases
 
 A layer the project does not have is marked `–` in every column (a UI layer in a REST service). The Integration
 layer table keeps a row only when the project has that layer — a REST service drops the UI row, a Vaadin Flow
@@ -36,7 +38,7 @@ and exercise every layer below it, so `/use-case-test` runs its test skill and t
 of their own for the layers below unless a run names them (`/use-case-test UC-001 persistence`).
 
 - **UI**: React の SPA は REST API を通してサービスに届く(クライアント側の UI)。そのため、UI から使うユースケースも API の層で作り、API の層でテストする。React を作る層スキルは aiup に無いので Skill は `–` で、`/use-case-implement` は UI を作らない(`docs/guides/aiup-workflow.md` の未決事項)。
-- **E2E**: 今は持たない。REST API のテストが一番外側のテストになる。UI を作り始めるときに `aiup-playwright` を入れて、この表を更新する。
+- **E2E**: `aiup-playwright` の `playwright-e2e-test`。業務ルールは API の層でテストし、E2E は利用者が画面で見る結果(シナリオと代替フロー)を確かめる。Playwright が、テストクラスパスのバックエンド(Testcontainers の PostgreSQL に、本番の migration と `backend/src/test/resources/db/migration` のテストデータを入れる)と Vite を、開発用とは別のポートで起動する。
 - **Service**: 振替依頼データのバッチ(UC-033・UC-034、Spring Batch、C-010)のように、スケジューラが始めるユースケースはサービスの層でテストする。
 
 ## External systems
@@ -88,7 +90,7 @@ actor without a row is a person or a role. Without a Client layer the section is
 | Integration tests  | `cd backend && ./mvnw test`(データベースのテストは Testcontainers で PostgreSQL を起動する) |
 | Structure tests    | `cd backend && ./mvnw test -Dtest='Architecture*,Modularity*'` |
 | Frontend tests     | `cd frontend && npm test` |
-| End-to-end tests   | – |
+| End-to-end tests   | `cd frontend && npm run e2e`(Docker が要る。Playwright がバックエンドとフロントエンドを起動する) |
 
 ## Markers
 
@@ -114,3 +116,6 @@ reference and corrects them. Do not edit the rows by hand; rerun the layer skill
 | API         | spring-rest      | Name | `<Entity>Controller` classes annotated `@RestController`; `<Entity>Request` / `<Entity>Response` records |
 | API         | spring-rest-test | Test | `@UseCase(id = "UC-XXX", scenario = "…", businessRules = {"BR-YYY"}, requirements = {"NFR-XXX"})` on every API test method |
 | API         | spring-rest-test | Name | `UC<id><Name>ApiTest`, or `UC<id><Name>ApiIT` for live-server tests run by Failsafe |
+| E2E   | playwright-e2e-test | Test | `{ tag: '@UC-XXX' }` / `{ tag: '@TC-XXX' }` on every test inside `test.describe('UC-XXX: …'` / `test.describe('TC-XXX: …'` — the tag tells it from a UI test suite (`angular-ui-test`, `nextjs-ui-test`) |
+| E2E   | playwright-e2e-test | Test | one `test.step('Step <n>: …'` preceded by `// Step <n>: <name>` per Flow row of a test case                  |
+| E2E   | playwright-e2e-test | Name | `<E2E folder>/UC-XXX-<slug>.spec.ts` / `<E2E folder>/TC-XXX-<slug>.spec.ts`, the folder the Location of the E2E row in the Layers table names (e.g. `e2e/`) |

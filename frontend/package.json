@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "e2e": "playwright test",
     "typecheck": "tsc --noEmit",
     "gen:api": "openapi-typescript http://localhost:18080/v3/api-docs -o src/api/schema.gen.ts"
   },
@@ -19,6 +20,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@playwright/test": "1.63.0",
     "@tanstack/router-plugin": "1.168.48",
     "@testing-library/jest-dom": "7.0.1",
     "@testing-library/react": "16.3.3",
