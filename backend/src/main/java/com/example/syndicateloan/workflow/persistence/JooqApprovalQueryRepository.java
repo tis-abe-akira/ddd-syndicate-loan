@@ -71,6 +71,7 @@ public class JooqApprovalQueryRepository implements ApprovalQueryRepository {
                 .orderBy(APPROVAL_STEP.ROUND, APPROVAL_STEP.ID)
                 .fetch(st -> new RoundStep(st.getRound(), new StepState(st.getId(), StepKind.valueOf(st.getKind()),
                         st.getStepOrder(), st.getPositionId(), st.getActorId(),
-                        StepDecision.valueOf(st.getDecision()), st.getComment(), st.getDecidedAt())));
+                        StepDecision.valueOf(st.getDecision()), st.getComment(), st.getDecidedAt()),
+                        st.getConfirmedAt()));
     }
 }

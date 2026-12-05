@@ -44,9 +44,10 @@ public interface ApprovalQueryRepository {
     /**
      * どれかの申請の回の段。
      *
-     * @param round 申請の回
-     * @param step  段とその判断
+     * @param round       申請の回
+     * @param step        段とその判断
+     * @param confirmedAt 報告先が報告を確認した日時(UC-027)。報告先の段でないか、確認していなければ null
      */
-    record RoundStep(int round, StepState step) {
+    record RoundStep(int round, StepState step, java.time.LocalDateTime confirmedAt) {
     }
 }
