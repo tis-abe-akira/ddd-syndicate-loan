@@ -165,6 +165,22 @@ class UC030InquireApprovalRequestsApiTest {
 
     @Test
     @UseCase(id = "UC-030", scenario = "Main Success Scenario", businessRules = {"BR-004"})
+    void shows_when_the_reportee_confirmed_the_report() {
+        // まだ確認していない報告先の段と、報告先でない段には、確認の日時がない
+        var before = assertThat(history(3201, DRAFTER)).bodyJson();
+        before.extractingPath("$.rounds[0].steps[2].kind").asString().isEqualTo("REPORT");
+        before.extractingPath("$.rounds[0].steps[2].confirmedAt").isNull();
+        before.extractingPath("$.rounds[0].steps[1].confirmedAt").isNull();
+
+        // UC-027 で報告先が確認すると、その日時を示す
+        jdbc.update("update workflow.approval_step set confirmed_at = timestamp '2026-11-22 09:30:00' where id = 3303");
+
+        assertThat(history(3201, DRAFTER)).bodyJson().extractingPath("$.rounds[0].steps[2].confirmedAt").asString()
+                .isEqualTo("2026-11-22T09:30:00");
+    }
+
+    @Test
+    @UseCase(id = "UC-030", scenario = "Main Success Scenario", businessRules = {"BR-004"})
     void shows_the_contents_of_an_approved_request() {
         var json = assertThat(history(3201, REPORTER)).bodyJson();
 
