@@ -254,6 +254,38 @@
                                     </generator>
                                 </configuration>
                             </execution>
+                            <execution>
+                                <id>loan</id>
+                                <goals><goal>generate</goal></goals>
+                                <phase>none</phase>
+                                <configuration>
+                                    <generator>
+                                        <database>
+                                            <inputSchema>loan</inputSchema>
+                                        </database>
+                                        <target>
+                                            <packageName>com.example.syndicateloan.loan.persistence.jooq.generated</packageName>
+                                            <directory>src/main/java</directory>
+                                        </target>
+                                    </generator>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>shared</id>
+                                <goals><goal>generate</goal></goals>
+                                <phase>none</phase>
+                                <configuration>
+                                    <generator>
+                                        <database>
+                                            <inputSchema>shared</inputSchema>
+                                        </database>
+                                        <target>
+                                            <packageName>com.example.syndicateloan.shared.persistence.jooq.generated</packageName>
+                                            <directory>src/main/java</directory>
+                                        </target>
+                                    </generator>
+                                </configuration>
+                            </execution>
                         </executions>
                         <dependencies>
                             <dependency>
