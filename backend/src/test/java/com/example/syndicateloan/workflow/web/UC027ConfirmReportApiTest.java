@@ -237,6 +237,13 @@ class UC027ConfirmReportApiTest {
         assertProblem(confirm(APPROVED, APPROVER), 409, "/problems/report-not-confirmable");
         assertThat(jdbc.queryForObject("select count(*) from workflow.approval_step where request_id = ?"
                 + " and confirmed_at is not null", Integer.class, APPROVED)).isZero();
+        // 失敗しても、稟議と承認経路の段は変わらない
+        assertThat(jdbc.queryForObject("select status || ':' || version from workflow.approval_request where id = ?",
+                String.class, APPROVED)).isEqualTo("APPROVED:2");
+        assertThat(jdbc.queryForList("select decision || ':' || decided_at || ':' || coalesce(comment, '')"
+                + " from workflow.approval_step where request_id = ? order by id", String.class, APPROVED))
+                .containsExactly("APPROVED:2026-11-21 15:00:00:承認します", "NOTIFIED:2026-11-21 15:00:00:",
+                        "NOTIFIED:2026-11-21 15:00:00:");
     }
 
     @Test
