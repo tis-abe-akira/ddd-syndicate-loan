@@ -2,7 +2,9 @@ package com.example.syndicateloan.shared;
 
 import java.math.BigDecimal;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -36,5 +38,56 @@ public record SharePie(Map<Long, BigDecimal> shares) {
     /** 持分を持つ参加金融機関がいないとき true。 */
     public boolean isEmpty() {
         return shares.isEmpty();
+    }
+
+    /** 参加金融機関の持分。持たなければ0円。 */
+    public BigDecimal shareOf(long organizationId) {
+        return shares.getOrDefault(organizationId, BigDecimal.ZERO);
+    }
+
+    /**
+     * 金額を持分で按分した配分(UC-016 BR-005)。配分の合計は金額に1円の差もなく等しい(NFR-001)。
+     *
+     * @param amount            按分する金額(円単位の整数、0円以上)
+     * @param registrationOrder 参加金融機関の利用組織 id を、登録の古い順に並べたもの(端数の配り先の最後の決め手)
+     * @return 持分を持つ参加金融機関ごとの配分(0円を含む)。並びはこのシェアパイと同じ
+     * @throws IllegalArgumentException 金額が円単位の整数でないか負のとき、持分の合計が0円のとき
+     */
+    // UC-016 BR-005: Floor each exact share, then give the yen left over by fraction, share, age.
+    public SharePie apportion(BigDecimal amount, List<Long> registrationOrder) {
+        Objects.requireNonNull(amount, "amount");
+        if (amount.signum() < 0 || amount.stripTrailingZeros().scale() > 0) {
+            throw new IllegalArgumentException("Only a whole, non-negative yen amount can be apportioned: " + amount);
+        }
+        BigDecimal total = total();
+        if (total.signum() == 0) {
+            throw new IllegalArgumentException("A pie without shares cannot apportion");
+        }
+        Map<Long, BigDecimal> allocated = new LinkedHashMap<>();
+        Map<Long, BigDecimal> remainders = new LinkedHashMap<>();
+        shares.forEach((organizationId, share) -> {
+            // The exact value is amount * share / total; floor it and keep the remainder over the same total,
+            // so that fractional parts compare exactly.
+            BigDecimal[] division = amount.multiply(share).divideAndRemainder(total);
+            allocated.put(organizationId, division[0].setScale(0));
+            remainders.put(organizationId, division[1]);
+        });
+        BigDecimal leftover = amount.subtract(allocated.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add));
+        Comparator<Long> order = Comparator.<Long, BigDecimal>comparing(remainders::get).reversed()
+                .thenComparing(Comparator.<Long, BigDecimal>comparing(shares::get).reversed())
+                .thenComparingInt(organizationId -> registrationRank(registrationOrder, organizationId));
+        shares.keySet().stream()
+                .sorted(order)
+                .limit(leftover.longValueExact())
+                .forEach(organizationId -> allocated.merge(organizationId, BigDecimal.ONE, BigDecimal::add));
+        return new SharePie(allocated);
+    }
+
+    private static int registrationRank(List<Long> registrationOrder, long organizationId) {
+        int rank = registrationOrder.indexOf(organizationId);
+        if (rank < 0) {
+            throw new IllegalArgumentException("The registration order lacks the organization " + organizationId);
+        }
+        return rank;
     }
 }
