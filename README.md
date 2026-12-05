@@ -54,8 +54,8 @@
 
 ### 次にやること(候補)
 
-1. 稟議の再申請・再起案の画面(UC-028/029)。判断・報告の確認・照会・お知らせの画面(`/approvals`、`/notices`)はできた。
-2. 画面の E2E テストを、ほかの稟議のユースケース(UC-025・027・030・031)にも広げる。仕組みと UC-026 はできた(`cd frontend && npm run e2e`、Docker と JDK 25 が要る)。
+1. 稟議の画面(`/approvals`、`/notices`)はできた。再申請・再起案(UC-028/029)は `**Layers:** Service` で、業務が呼ぶので画面を持たない。
+2. CI を有効にする: `.github/workflows-pending/ci.yml` を `.github/workflows/ci.yml` に移す(Claude の GitHub App はワークフローを書けないので、人が移す)。稟議の画面の E2E は UC-025〜027・030・031 がそろった(`cd frontend && npm run e2e`、Docker と JDK 25 が要る)。
 3. 稟議まわりのバックエンドは UC-024〜031 がすべて Tested。残りは業務側(ドローダウン UC-016〜019 の実装など)。
 
 ### 進め方の覚え書き

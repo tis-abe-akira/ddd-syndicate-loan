@@ -79,7 +79,8 @@ jobs:
       - run: ./mvnw -B -q test-compile
         working-directory: backend
       # Playwright が、テストクラスパスのバックエンドと Vite を起動する(playwright.config.ts)。
-      - run: npm run e2e
+      # 失敗したときに上げる HTML レポート(playwright-report/)も書く。
+      - run: npm run e2e -- --reporter=list,html
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4

@@ -79,6 +79,9 @@ function ApprovalPage() {
                 confirming={confirm.isPending}
                 error={confirm.error}
                 confirmed={confirm.data}
+                reportee={history.data.rounds.some((round) =>
+                  round.steps.some((step) => step.kind === 'REPORT' && step.actorId === userId),
+                )}
                 onConfirm={() => confirm.mutate()}
               />
             )}

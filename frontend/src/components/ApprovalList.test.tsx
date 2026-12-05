@@ -43,4 +43,18 @@ describe('ApprovalList', () => {
     await renderWithRouter(<ApprovalList assigned={[]} requests={[]} status="REJECTED" onStatusChange={vi.fn()} />)
     expect(screen.getByText('照会できる稟議はありません。')).toBeInTheDocument()
   })
+
+  it('narrows the involved requests by subject type (UC-030 BR-003)', async () => {
+    const mixed = [...requests, { id: 9, title: '借り手審査の稟議', subjectType: 'BORROWER_REVIEW', status: 'IN_APPROVAL' as const,
+      drafterId: 1101, drafterName: '佐藤 花子', submittedAt: '2026-11-10T09:00:00', decidedAt: null }]
+    await renderWithRouter(<ApprovalList assigned={[]} requests={mixed} status={undefined} onStatusChange={vi.fn()} />)
+    const table = screen.getByRole('region', { name: '関わった稟議' })
+    await userEvent.selectOptions(within(table).getByLabelText('稟議の種類'), 'ファシリティ組成')
+    expect(within(table).getAllByRole('link').map((l) => l.textContent)).toEqual([
+      '東都電機工業 ファシリティ組成',
+      '北洋物産 ファシリティ組成',
+    ])
+    await userEvent.selectOptions(within(table).getByLabelText('稟議の種類'), 'すべて')
+    expect(within(table).getAllByRole('link')).toHaveLength(3)
+  })
 })

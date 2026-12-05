@@ -15,7 +15,7 @@ export function ApprovalHistoryView({ history, children }: { history: ApprovalHi
     <div className="stack">
       <div className="outline-card stack">
         <p className="muted" style={{ margin: 0 }}>
-          {subjectTypeLabel(history.subjectType)} ・ 起案者 {history.drafterName} ・ 申請{' '}
+          {subjectTypeLabel(history.subjectType)} ・ 対象 {history.subjectRef} ・ 起案者 {history.drafterName} ・ 申請{' '}
           <span className="numeric">{formatDateTime(history.submittedAt)}</span>
           {history.decidedAt && (
             <>

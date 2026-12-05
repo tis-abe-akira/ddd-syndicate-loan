@@ -3,16 +3,19 @@ import { formatDateTime } from '../lib/format'
 
 /**
  * UC-027 稟議の報告を確認する, steps 2 to 5: the reportee confirms the report of an approved request.
- * Shown only to a reportee who has, or had, a report to confirm (A2 shows nothing).
+ * Shown to a reportee: the report to confirm, its confirmation, or that there is none (A2).
  */
 export function ReportPanel({
   report,
   confirming,
   error,
   confirmed,
+  reportee,
   onConfirm,
 }: {
   report: ReportView
+  /** On a report step of any round; others look at the request for another reason and see nothing here. */
+  reportee: boolean
   confirming: boolean
   error: unknown
   confirmed: ReportConfirmation | undefined
@@ -33,7 +36,15 @@ export function ReportPanel({
       </div>
     )
   }
-  if (!report.confirmable) return null
+  if (!report.confirmable) {
+    if (!reportee) return null
+    // A2
+    return (
+      <p className="muted" role="status" style={{ margin: 0 }}>
+        この稟議には、あなたが確認する報告はありません。報告は、承認された申請の回の報告先に届きます。
+      </p>
+    )
+  }
   return (
     <div className="outline-card stack">
       <h2 className="title-lg" style={{ margin: 0 }}>
