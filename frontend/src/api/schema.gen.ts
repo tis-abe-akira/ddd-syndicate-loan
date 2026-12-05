@@ -20,6 +20,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/notices/{noticeId}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["open"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notices/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["markAllRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{dealId}/facility/approval-resubmission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resubmit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/deals/{dealId}/facility/approval-request": {
         parameters: {
             query?: never;
@@ -36,6 +84,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/deals/{dealId}/facility/approval-redraft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["redraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approval-requests/{requestId}/report/confirmation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirmReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approval-requests/{requestId}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/acting-users": {
         parameters: {
             query?: never;
@@ -44,6 +156,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["actingUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{dealId}/facility/approval-resubmission-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["proposeResubmission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/deals/{dealId}/facility/approval-redraft-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["proposeRedraft"];
         put?: never;
         post?: never;
         delete?: never;
@@ -76,6 +220,86 @@ export interface paths {
             cookie?: never;
         };
         get: operations["start"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approval-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approval-requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approval-requests/{requestId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approval-requests/{requestId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["history"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/approval-requests/assigned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["assigned"];
         put?: never;
         post?: never;
         delete?: never;
@@ -126,6 +350,28 @@ export interface components {
             organizationName: string;
             amount: number;
         };
+        NoticeResponse: {
+            /** Format: int64 */
+            id: number;
+            kind: string;
+            message: string;
+            subjectRef: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            readAt: string | null;
+        };
+        MarkAllReadRequest: {
+            /** Format: date-time */
+            listedAt: string;
+        };
+        NoticeListResponse: {
+            notices: components["schemas"]["NoticeResponse"][];
+            /** Format: int32 */
+            unreadCount: number;
+            /** Format: date-time */
+            listedAt: string;
+        };
         ApprovalStepRequest: {
             kind: string;
             /** Format: int32 */
@@ -133,9 +379,13 @@ export interface components {
             /** Format: int64 */
             userId: number | null;
         };
-        FormationApprovalRequest: {
+        FormationResubmissionRequest: {
             /** Format: int32 */
             facilityVersion: number;
+            /** Format: int64 */
+            requestId: number;
+            /** Format: int32 */
+            requestVersion: number;
             /** Format: int64 */
             routeRuleId: number;
             /** Format: int32 */
@@ -158,6 +408,110 @@ export interface components {
             userId: number;
             autoAssigned: boolean;
         };
+        FormationApprovalRequest: {
+            /** Format: int32 */
+            facilityVersion: number;
+            /** Format: int64 */
+            routeRuleId: number;
+            /** Format: int32 */
+            routeRuleVersion: number;
+            title: string | null;
+            body: string | null;
+            steps: components["schemas"]["ApprovalStepRequest"][];
+        };
+        FormationRedraftRequest: {
+            /** Format: int32 */
+            facilityVersion: number;
+            /** Format: int64 */
+            rejectedRequestId: number;
+            /** Format: int64 */
+            routeRuleId: number;
+            /** Format: int32 */
+            routeRuleVersion: number;
+            title: string | null;
+            body: string | null;
+            steps: components["schemas"]["ApprovalStepRequest"][];
+        };
+        ApprovalStepResponse: {
+            /** @enum {string} */
+            kind: "CONSULTATION" | "MAIN" | "REPORT";
+            /** Format: int32 */
+            order: number | null;
+            positionName: string | null;
+            /** Format: int64 */
+            actorId: number;
+            actorName: string;
+            decision: string;
+            comment: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+            /** Format: date-time */
+            confirmedAt: string | null;
+        };
+        ReportConfirmationResponse: {
+            report: components["schemas"]["ReportViewResponse"];
+            alreadyConfirmed: boolean;
+        };
+        ReportViewResponse: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            body: string | null;
+            subjectType: string;
+            subjectRef: string;
+            /** Format: int64 */
+            drafterId: number;
+            drafterName: string;
+            attributes: {
+                [key: string]: number;
+            };
+            conditions: {
+                [key: string]: string;
+            };
+            /** @enum {string} */
+            status: "DRAFT" | "IN_CONSULTATION" | "IN_APPROVAL" | "APPROVED" | "REJECTED";
+            /** Format: date-time */
+            decidedAt: string | null;
+            /** Format: int32 */
+            round: number;
+            steps: components["schemas"]["ApprovalStepResponse"][];
+            confirmable: boolean;
+            /** Format: date-time */
+            confirmedAt: string | null;
+        };
+        DecisionRequest: {
+            /** @enum {string} */
+            decision: "APPROVE" | "SEND_BACK" | "REJECT";
+            comment: string | null;
+            /** Format: int32 */
+            viewedVersion: number;
+        };
+        ApprovalViewResponse: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            body: string | null;
+            /** @enum {string} */
+            status: "DRAFT" | "IN_CONSULTATION" | "IN_APPROVAL" | "APPROVED" | "REJECTED";
+            /** Format: int32 */
+            round: number;
+            /** Format: int32 */
+            version: number;
+            /** Format: int64 */
+            drafterId: number;
+            drafterName: string;
+            subjectType: string;
+            subjectRef: string;
+            attributes: {
+                [key: string]: number;
+            };
+            conditions: {
+                [key: string]: string;
+            };
+            steps: components["schemas"]["ApprovalStepResponse"][];
+            /** @enum {string|null} */
+            blockedReason: "NOT_IN_PROGRESS" | "NOT_ASSIGNED" | "NOT_YOUR_TURN" | "ALREADY_DECIDED" | null;
+        };
         ActiveUser: {
             /** Format: int64 */
             userId: number;
@@ -173,6 +527,68 @@ export interface components {
             name: string;
             positionName: string | null;
         };
+        FormationResubmissionProposalResponse: {
+            /** Format: int64 */
+            facilityId: number;
+            /** Format: int32 */
+            facilityVersion: number;
+            /** Format: int64 */
+            requestId: number;
+            /** Format: int32 */
+            requestVersion: number;
+            /** Format: int32 */
+            round: number;
+            title: string;
+            body: string | null;
+            previousSteps: components["schemas"]["PreviousStepResponse"][];
+            /** Format: int64 */
+            routeRuleId: number;
+            /** Format: int32 */
+            routeRuleVersion: number;
+            steps: components["schemas"]["ProposedStepResponse"][];
+        };
+        PreviousStepResponse: {
+            kind: string;
+            /** Format: int32 */
+            order: number | null;
+            positionName: string | null;
+            /** Format: int64 */
+            actorId: number;
+            actorName: string;
+            decision: string;
+            comment: string | null;
+            /** Format: date-time */
+            decidedAt: string | null;
+        };
+        ProposedStepResponse: {
+            kind: string;
+            /** Format: int32 */
+            order: number | null;
+            positionName: string | null;
+            /** Format: int64 */
+            userId: number | null;
+            candidates: components["schemas"]["ApprovalCandidateResponse"][];
+        };
+        FormationRedraftProposalResponse: {
+            /** Format: int64 */
+            facilityId: number;
+            /** Format: int32 */
+            facilityVersion: number;
+            /** Format: int64 */
+            rejectedRequestId: number;
+            rejectedTitle: string;
+            rejectedSteps: components["schemas"]["PreviousStepResponse"][];
+            rejectedConditions: {
+                [key: string]: string;
+            };
+            changedConditions: string[];
+            /** Format: int64 */
+            routeRuleId: number;
+            /** Format: int32 */
+            routeRuleVersion: number;
+            title: string;
+            steps: components["schemas"]["ProposedStepResponse"][];
+        };
         FormationApprovalProposalResponse: {
             /** Format: int64 */
             facilityId: number;
@@ -184,15 +600,6 @@ export interface components {
             routeRuleVersion: number;
             title: string;
             steps: components["schemas"]["ProposedStepResponse"][];
-        };
-        ProposedStepResponse: {
-            kind: string;
-            /** Format: int32 */
-            order: number | null;
-            positionName: string | null;
-            /** Format: int64 */
-            userId: number | null;
-            candidates: components["schemas"]["ApprovalCandidateResponse"][];
         };
         FacilitySummary: {
             /** Format: int64 */
@@ -229,6 +636,67 @@ export interface components {
             commitmentAmount: number;
             shareAmount: number;
         };
+        ApprovalSummaryResponse: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            subjectType: string;
+            /** @enum {string} */
+            status: "DRAFT" | "IN_CONSULTATION" | "IN_APPROVAL" | "APPROVED" | "REJECTED";
+            /** Format: int64 */
+            drafterId: number;
+            drafterName: string;
+            /** Format: date-time */
+            submittedAt: string;
+            /** Format: date-time */
+            decidedAt: string | null;
+        };
+        ApprovalHistoryResponse: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+            body: string | null;
+            subjectType: string;
+            subjectRef: string;
+            /** Format: int64 */
+            drafterId: number;
+            drafterName: string;
+            attributes: {
+                [key: string]: number;
+            };
+            conditions: {
+                [key: string]: string;
+            };
+            /** @enum {string} */
+            status: "DRAFT" | "IN_CONSULTATION" | "IN_APPROVAL" | "APPROVED" | "REJECTED";
+            /** Format: int32 */
+            round: number;
+            /** Format: date-time */
+            submittedAt: string;
+            /** Format: date-time */
+            decidedAt: string | null;
+            rounds: components["schemas"]["ApprovalRoundResponse"][];
+            /** Format: int64 */
+            redraftedFromId: number | null;
+            /** Format: int64 */
+            redraftedToId: number | null;
+        };
+        ApprovalRoundResponse: {
+            /** Format: int32 */
+            round: number;
+            steps: components["schemas"]["ApprovalStepResponse"][];
+        };
+        AssignedApprovalResponse: {
+            /** Format: int64 */
+            requestId: number;
+            title: string;
+            /** @enum {string} */
+            status: "DRAFT" | "IN_CONSULTATION" | "IN_APPROVAL" | "APPROVED" | "REJECTED";
+            /** @enum {string} */
+            kind: "CONSULTATION" | "MAIN" | "REPORT";
+            /** Format: date-time */
+            submittedAt: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -264,6 +732,78 @@ export interface operations {
             };
         };
     };
+    open: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noticeId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NoticeResponse"];
+                };
+            };
+        };
+    };
+    markAllRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkAllReadRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NoticeListResponse"];
+                };
+            };
+        };
+    };
+    resubmit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dealId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormationResubmissionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FormationApprovalResponse"];
+                };
+            };
+        };
+    };
     submit: {
         parameters: {
             query?: never;
@@ -290,6 +830,102 @@ export interface operations {
             };
         };
     };
+    redraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dealId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FormationRedraftRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FormationApprovalResponse"];
+                };
+            };
+        };
+    };
+    confirmReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportConfirmationResponse"];
+                };
+            };
+        };
+    };
+    decide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalViewResponse"];
+                };
+            };
+        };
+    };
+    list: {
+        parameters: {
+            query?: {
+                unreadOnly?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NoticeListResponse"];
+                };
+            };
+        };
+    };
     actingUsers: {
         parameters: {
             query?: never;
@@ -306,6 +942,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ActiveUser"][];
+                };
+            };
+        };
+    };
+    proposeResubmission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dealId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FormationResubmissionProposalResponse"];
+                };
+            };
+        };
+    };
+    proposeRedraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                dealId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FormationRedraftProposalResponse"];
                 };
             };
         };
@@ -350,6 +1030,115 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["FormationView"];
+                };
+            };
+        };
+    };
+    list_1: {
+        parameters: {
+            query?: {
+                status?: "DRAFT" | "IN_CONSULTATION" | "IN_APPROVAL" | "APPROVED" | "REJECTED";
+                subjectType?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalSummaryResponse"][];
+                };
+            };
+        };
+    };
+    view: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalViewResponse"];
+                };
+            };
+        };
+    };
+    report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReportViewResponse"];
+                };
+            };
+        };
+    };
+    history: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalHistoryResponse"];
+                };
+            };
+        };
+    };
+    assigned: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AssignedApprovalResponse"][];
                 };
             };
         };

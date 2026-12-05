@@ -2,16 +2,10 @@ package com.example.syndicateloan.workflow.web;
 
 import com.example.syndicateloan.organization.ActingUserProvider;
 import com.example.syndicateloan.workflow.ApprovalDecisions;
-import com.example.syndicateloan.workflow.ApprovalHistory;
 import com.example.syndicateloan.workflow.ApprovalInquiries;
 import com.example.syndicateloan.workflow.ApprovalReports;
 import com.example.syndicateloan.workflow.ApprovalStatus;
-import com.example.syndicateloan.workflow.ApprovalSummary;
-import com.example.syndicateloan.workflow.ApprovalView;
-import com.example.syndicateloan.workflow.AssignedApproval;
 import com.example.syndicateloan.workflow.DecisionCommand;
-import com.example.syndicateloan.workflow.ReportConfirmation;
-import com.example.syndicateloan.workflow.ReportView;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -44,46 +38,47 @@ public class ApprovalRequestController {
 
     /** UC-030 step 1、2: 利用者が関わった自社の稟議の一覧。状態と稟議の種類で絞り込める(BR-003)。 */
     @GetMapping
-    public List<ApprovalSummary> list(@RequestParam(required = false) ApprovalStatus status,
+    public List<ApprovalSummaryResponse> list(@RequestParam(required = false) ApprovalStatus status,
             @RequestParam(required = false) String subjectType) {
-        return inquiries.list(status, subjectType, actingUser.current());
+        return inquiries.list(status, subjectType, actingUser.current()).stream().map(ApprovalSummaryResponse::of)
+                .toList();
     }
 
     /** UC-030 step 3〜5: 稟議の中身と、申請の回ごとの判断の経緯、再起案のつながり。 */
     @GetMapping("/{requestId}/history")
-    public ApprovalHistory history(@PathVariable long requestId) {
-        return inquiries.history(requestId, actingUser.current());
+    public ApprovalHistoryResponse history(@PathVariable long requestId) {
+        return ApprovalHistoryResponse.of(inquiries.history(requestId, actingUser.current()));
     }
 
     /** UC-027 step 1、2: 報告のお知らせから稟議を開く(A2、A3 は confirmable と confirmedAt で示す)。 */
     @GetMapping("/{requestId}/report")
-    public ReportView report(@PathVariable long requestId) {
-        return reports.open(requestId, actingUser.current());
+    public ReportViewResponse report(@PathVariable long requestId) {
+        return ReportViewResponse.of(reports.open(requestId, actingUser.current()));
     }
 
     /** UC-027 step 3〜5: 報告を確認したことを確定する(A5 は alreadyConfirmed)。 */
     @PostMapping("/{requestId}/report/confirmation")
-    public ReportConfirmation confirmReport(@PathVariable long requestId) {
-        return reports.confirm(requestId, actingUser.current());
+    public ReportConfirmationResponse confirmReport(@PathVariable long requestId) {
+        return ReportConfirmationResponse.of(reports.confirm(requestId, actingUser.current()));
     }
 
     /** UC-025・UC-026 step 1: 自分が今判断する番の稟議。 */
     @GetMapping("/assigned")
-    public List<AssignedApproval> assigned() {
-        return decisions.assigned(actingUser.current());
+    public List<AssignedApprovalResponse> assigned() {
+        return decisions.assigned(actingUser.current()).stream().map(AssignedApprovalResponse::of).toList();
     }
 
     /** UC-025・UC-026 step 2: 稟議を開く。 */
     @GetMapping("/{requestId}")
-    public ApprovalView view(@PathVariable long requestId) {
-        return decisions.view(requestId, actingUser.current());
+    public ApprovalViewResponse view(@PathVariable long requestId) {
+        return ApprovalViewResponse.of(decisions.view(requestId, actingUser.current()));
     }
 
     /** UC-025・UC-026 step 3〜8: 判断する。 */
     @PostMapping("/{requestId}/decisions")
-    public ApprovalView decide(@PathVariable long requestId, @RequestBody DecisionRequest request) {
-        return decisions.decide(requestId,
+    public ApprovalViewResponse decide(@PathVariable long requestId, @RequestBody DecisionRequest request) {
+        return ApprovalViewResponse.of(decisions.decide(requestId,
                 new DecisionCommand(request.decision(), request.comment(), request.viewedVersion()),
-                actingUser.current());
+                actingUser.current()));
     }
 }

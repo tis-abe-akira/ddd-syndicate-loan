@@ -20,3 +20,27 @@ export const formationApprovalProposalQuery = (dealId: number, userId: number | 
     retry: false,
     staleTime: 0,
   })
+
+/** UC-031 step 2. Listing never marks a notice read (BR-003). */
+export const noticesQuery = (unreadOnly: boolean, userId: number | undefined) =>
+  queryOptions({ queryKey: ['notices', userId, unreadOnly], queryFn: () => api.notices(unreadOnly), retry: false })
+
+/** UC-030 step 2. */
+export const approvalRequestsQuery = (status: Parameters<typeof api.approvalRequests>[0], userId: number | undefined) =>
+  queryOptions({ queryKey: ['approval-requests', userId, status ?? 'ALL'], queryFn: () => api.approvalRequests(status), retry: false })
+
+/** UC-025, UC-026 step 1. */
+export const assignedApprovalsQuery = (userId: number | undefined) =>
+  queryOptions({ queryKey: ['approval-requests', userId, 'assigned'], queryFn: api.assignedApprovals, retry: false })
+
+/** UC-030 step 4. */
+export const approvalHistoryQuery = (requestId: number, userId: number | undefined) =>
+  queryOptions({ queryKey: ['approval-request', requestId, userId, 'history'], queryFn: () => api.approvalHistory(requestId), retry: false })
+
+/** UC-025, UC-026 step 2: blockedReason says whether this user may decide now. */
+export const approvalViewQuery = (requestId: number, userId: number | undefined) =>
+  queryOptions({ queryKey: ['approval-request', requestId, userId, 'view'], queryFn: () => api.approvalView(requestId), retry: false })
+
+/** UC-027 step 2: confirmable says whether this user has a report to confirm. */
+export const reportQuery = (requestId: number, userId: number | undefined) =>
+  queryOptions({ queryKey: ['approval-request', requestId, userId, 'report'], queryFn: () => api.report(requestId), retry: false })
