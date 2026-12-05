@@ -14,6 +14,18 @@ export type FormationApprovalProposal = Schemas['FormationApprovalProposalRespon
 export type ProposedApprovalStep = Schemas['ProposedStepResponse']
 export type FormationApprovalRequest = Schemas['FormationApprovalRequest']
 export type FormationApprovalResponse = Schemas['FormationApprovalResponse']
+export type Notice = Schemas['NoticeResponse']
+export type NoticeList = Schemas['NoticeListResponse']
+export type ApprovalSummary = Schemas['ApprovalSummaryResponse']
+export type AssignedApproval = Schemas['AssignedApprovalResponse']
+export type ApprovalHistory = Schemas['ApprovalHistoryResponse']
+export type ApprovalStep = Schemas['ApprovalStepResponse']
+export type ApprovalView = Schemas['ApprovalViewResponse']
+export type ApprovalStatus = ApprovalView['status']
+export type DecisionRequest = Schemas['DecisionRequest']
+export type Decision = DecisionRequest['decision']
+export type ReportView = Schemas['ReportViewResponse']
+export type ReportConfirmation = Schemas['ReportConfirmationResponse']
 
 /** A field the backend asks to correct (UC-015 A5). */
 export type FieldError = { field: string; message: string }
@@ -67,4 +79,22 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  // UC-031
+  notices: (unreadOnly: boolean) => request<NoticeList>(`/api/notices?unreadOnly=${unreadOnly}`),
+  openNotice: (noticeId: number) => request<Notice>(`/api/notices/${noticeId}/open`, { method: 'POST' }),
+  markAllNoticesRead: (listedAt: string) =>
+    request<NoticeList>('/api/notices/read-all', { method: 'POST', body: JSON.stringify({ listedAt }) }),
+  // UC-030
+  approvalRequests: (status: ApprovalStatus | undefined) =>
+    request<ApprovalSummary[]>(`/api/approval-requests${status ? `?status=${status}` : ''}`),
+  approvalHistory: (requestId: number) => request<ApprovalHistory>(`/api/approval-requests/${requestId}/history`),
+  // UC-025, UC-026
+  assignedApprovals: () => request<AssignedApproval[]>('/api/approval-requests/assigned'),
+  approvalView: (requestId: number) => request<ApprovalView>(`/api/approval-requests/${requestId}`),
+  decide: (requestId: number, body: DecisionRequest) =>
+    request<ApprovalView>(`/api/approval-requests/${requestId}/decisions`, { method: 'POST', body: JSON.stringify(body) }),
+  // UC-027
+  report: (requestId: number) => request<ReportView>(`/api/approval-requests/${requestId}/report`),
+  confirmReport: (requestId: number) =>
+    request<ReportConfirmation>(`/api/approval-requests/${requestId}/report/confirmation`, { method: 'POST' }),
 }

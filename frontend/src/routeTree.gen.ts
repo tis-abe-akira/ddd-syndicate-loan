@@ -10,11 +10,29 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as NoticesRouteImport } from './routes/notices'
+import { Route as ApprovalsIndexRouteImport } from './routes/approvals.index'
+import { Route as ApprovalsRequestIdRouteImport } from './routes/approvals.$requestId'
 import { Route as DealsDealIdFacilityRouteImport } from './routes/deals.$dealId.facility'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NoticesRoute = NoticesRouteImport.update({
+  id: '/notices',
+  path: '/notices',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApprovalsIndexRoute = ApprovalsIndexRouteImport.update({
+  id: '/approvals/',
+  path: '/approvals/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApprovalsRequestIdRoute = ApprovalsRequestIdRouteImport.update({
+  id: '/approvals/$requestId',
+  path: '/approvals/$requestId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DealsDealIdFacilityRoute = DealsDealIdFacilityRouteImport.update({
@@ -25,27 +43,55 @@ const DealsDealIdFacilityRoute = DealsDealIdFacilityRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/notices': typeof NoticesRoute
+  '/approvals/$requestId': typeof ApprovalsRequestIdRoute
+  '/approvals/': typeof ApprovalsIndexRoute
   '/deals/$dealId/facility': typeof DealsDealIdFacilityRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/notices': typeof NoticesRoute
+  '/approvals/$requestId': typeof ApprovalsRequestIdRoute
+  '/approvals': typeof ApprovalsIndexRoute
   '/deals/$dealId/facility': typeof DealsDealIdFacilityRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/notices': typeof NoticesRoute
+  '/approvals/$requestId': typeof ApprovalsRequestIdRoute
+  '/approvals/': typeof ApprovalsIndexRoute
   '/deals/$dealId/facility': typeof DealsDealIdFacilityRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/deals/$dealId/facility'
+  fullPaths:
+    | '/'
+    | '/notices'
+    | '/approvals/$requestId'
+    | '/approvals/'
+    | '/deals/$dealId/facility'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/deals/$dealId/facility'
-  id: '__root__' | '/' | '/deals/$dealId/facility'
+  to:
+    | '/'
+    | '/notices'
+    | '/approvals/$requestId'
+    | '/approvals'
+    | '/deals/$dealId/facility'
+  id:
+    | '__root__'
+    | '/'
+    | '/notices'
+    | '/approvals/$requestId'
+    | '/approvals/'
+    | '/deals/$dealId/facility'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  NoticesRoute: typeof NoticesRoute
+  ApprovalsRequestIdRoute: typeof ApprovalsRequestIdRoute
+  ApprovalsIndexRoute: typeof ApprovalsIndexRoute
   DealsDealIdFacilityRoute: typeof DealsDealIdFacilityRoute
 }
 
@@ -56,6 +102,27 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notices': {
+      id: '/notices'
+      path: '/notices'
+      fullPath: '/notices'
+      preLoaderRoute: typeof NoticesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/approvals/': {
+      id: '/approvals/'
+      path: '/approvals'
+      fullPath: '/approvals/'
+      preLoaderRoute: typeof ApprovalsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/approvals/$requestId': {
+      id: '/approvals/$requestId'
+      path: '/approvals/$requestId'
+      fullPath: '/approvals/$requestId'
+      preLoaderRoute: typeof ApprovalsRequestIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/deals/$dealId/facility': {
@@ -70,6 +137,9 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  NoticesRoute: NoticesRoute,
+  ApprovalsRequestIdRoute: ApprovalsRequestIdRoute,
+  ApprovalsIndexRoute: ApprovalsIndexRoute,
   DealsDealIdFacilityRoute: DealsDealIdFacilityRoute,
 }
 export const routeTree = rootRouteImport
