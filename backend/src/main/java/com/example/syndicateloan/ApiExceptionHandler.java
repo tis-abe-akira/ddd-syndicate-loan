@@ -5,6 +5,7 @@ import com.example.syndicateloan.shared.BusinessRuleException;
 import com.example.syndicateloan.shared.ConcurrentChangeException;
 import com.example.syndicateloan.shared.ForbiddenException;
 import com.example.syndicateloan.shared.InvalidInputException;
+import com.example.syndicateloan.notification.NoticeNotFoundException;
 import com.example.syndicateloan.shared.NotFoundException;
 import com.example.syndicateloan.workflow.ApprovalConcurrentChangeException;
 import com.example.syndicateloan.workflow.ApprovalForbiddenException;
@@ -85,6 +86,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ApprovalForbiddenException.class)
     ProblemDetail approvalForbidden(ApprovalForbiddenException e) {
         return problem(HttpStatus.FORBIDDEN, "forbidden", e.getMessage());
+    }
+
+    /** UC-031 A3: 他の利用者宛てのお知らせは、存在するかどうかも分からない。 */
+    @ExceptionHandler(NoticeNotFoundException.class)
+    ProblemDetail noticeNotFound(NoticeNotFoundException e) {
+        return problem(HttpStatus.NOT_FOUND, "not-found", e.getMessage());
     }
 
     /** UC-025・UC-026 A1、UC-030 A2: 他社の稟議と関わっていない稟議は、存在するかどうかも分からない(NFR-007)。 */
