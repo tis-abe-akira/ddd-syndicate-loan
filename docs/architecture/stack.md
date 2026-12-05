@@ -116,3 +116,6 @@ reference and corrects them. Do not edit the rows by hand; rerun the layer skill
 | API         | spring-rest      | Name | `<Entity>Controller` classes annotated `@RestController`; `<Entity>Request` / `<Entity>Response` records |
 | API         | spring-rest-test | Test | `@UseCase(id = "UC-XXX", scenario = "…", businessRules = {"BR-YYY"}, requirements = {"NFR-XXX"})` on every API test method |
 | API         | spring-rest-test | Name | `UC<id><Name>ApiTest`, or `UC<id><Name>ApiIT` for live-server tests run by Failsafe |
+| E2E   | playwright-e2e-test | Test | `{ tag: '@UC-XXX' }` / `{ tag: '@TC-XXX' }` on every test inside `test.describe('UC-XXX: …'` / `test.describe('TC-XXX: …'` — the tag tells it from a UI test suite (`angular-ui-test`, `nextjs-ui-test`) |
+| E2E   | playwright-e2e-test | Test | one `test.step('Step <n>: …'` preceded by `// Step <n>: <name>` per Flow row of a test case                  |
+| E2E   | playwright-e2e-test | Name | `<E2E folder>/UC-XXX-<slug>.spec.ts` / `<E2E folder>/TC-XXX-<slug>.spec.ts`, the folder the Location of the E2E row in the Layers table names (e.g. `e2e/`) |

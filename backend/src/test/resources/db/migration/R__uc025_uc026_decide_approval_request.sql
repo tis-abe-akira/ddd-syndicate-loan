@@ -115,3 +115,112 @@ values (6601, 6001, 100000000),
        (6602, 6001, 100000000),
        (6603, 6001, 100000000),
        (6604, 6001, 100000000);
+
+-- UC-026 の E2E テスト(frontend/e2e/UC-026-稟議を承認する.spec.ts)のテストデータ。
+-- テストごとに稟議と利用者を分け、どの順でも、並行に動いても、互いに影響しないようにする。
+-- 判断は取り消せないので、E2E は実行のたびに新しいデータベースで動く(frontend/playwright.config.ts)。
+-- お知らせは入れない(API テストがお知らせの全件を数えるため)。
+insert into organization.organization (id, name, kind, created_at)
+values (6005, 'UC026 E2E 銀行', 'FINANCIAL_INSTITUTION', timestamp '2026-01-05 09:00:00'),
+       (6006, 'UC026 E2E 他行', 'FINANCIAL_INSTITUTION', timestamp '2026-01-05 09:00:00');
+
+insert into organization.app_user (id, organization_id, name, email, active)
+values (6121, 6005, 'E2E 起案者', 'drafter@uc026-e2e.example.com', true),
+       (6122, 6005, 'E2E 次段 合議先', 'next.consult@uc026-e2e.example.com', true),
+       (6123, 6005, 'E2E 次段 承認 1段目', 'next.main1@uc026-e2e.example.com', true),
+       (6124, 6005, 'E2E 次段 承認 2段目', 'next.main2@uc026-e2e.example.com', true),
+       (6125, 6005, 'E2E 最終 起案者', 'final.drafter@uc026-e2e.example.com', true),
+       (6126, 6005, 'E2E 最終 承認 1段目', 'final.main1@uc026-e2e.example.com', true),
+       (6127, 6005, 'E2E 最終 承認 2段目', 'final.main2@uc026-e2e.example.com', true),
+       (6128, 6005, 'E2E 最終 報告先 A', 'final.report.a@uc026-e2e.example.com', true),
+       (6129, 6005, 'E2E 最終 報告先 B', 'final.report.b@uc026-e2e.example.com', true),
+       (6130, 6005, 'E2E A1 承認者', 'a1.main1@uc026-e2e.example.com', true),
+       (6131, 6005, 'E2E A1 関わりのない担当', 'a1.outsider@uc026-e2e.example.com', true),
+       (6132, 6006, 'E2E A1 他行の利用者', 'a1.other@uc026-e2e.example.com', true),
+       (6133, 6005, 'E2E A2 承認 1段目', 'a2.main1@uc026-e2e.example.com', true),
+       (6134, 6005, 'E2E A2 承認 2段目', 'a2.main2@uc026-e2e.example.com', true),
+       (6135, 6005, 'E2E A3 起案者', 'a3.drafter@uc026-e2e.example.com', true),
+       (6136, 6005, 'E2E A3 承認 1段目', 'a3.main1@uc026-e2e.example.com', true),
+       (6137, 6005, 'E2E A3 承認 2段目', 'a3.main2@uc026-e2e.example.com', true),
+       (6138, 6005, 'E2E A3 報告先', 'a3.report@uc026-e2e.example.com', true),
+       (6139, 6005, 'E2E A4 起案者', 'a4.drafter@uc026-e2e.example.com', true),
+       (6140, 6005, 'E2E A4 承認 1段目', 'a4.main1@uc026-e2e.example.com', true),
+       (6141, 6005, 'E2E A4 承認 2段目', 'a4.main2@uc026-e2e.example.com', true),
+       (6142, 6005, 'E2E A4 報告先', 'a4.report@uc026-e2e.example.com', true),
+       (6143, 6005, 'E2E A5 承認者', 'a5.main1@uc026-e2e.example.com', true),
+       (6144, 6005, 'E2E A6 承認 1段目', 'a6.main1@uc026-e2e.example.com', true),
+       (6145, 6005, 'E2E A6 承認 2段目', 'a6.main2@uc026-e2e.example.com', true),
+       (6146, 6005, 'E2E A7 承認者', 'a7.main1@uc026-e2e.example.com', true),
+       (6147, 6005, 'E2E A8 承認者', 'a8.main1@uc026-e2e.example.com', true);
+insert into organization.user_role (user_id, role)
+select id, 'BUSINESS_USER' from organization.app_user where id between 6121 and 6147;
+
+-- 6221: 主シナリオ(最終決裁でない承認)。合議先が承認済み、承認 1段目の番
+-- 6222: 主シナリオ(最終決裁の承認)。承認 1段目が承認済み、承認 2段目(最終決裁)の番、報告先が二人
+-- 6223: A1。関わりのない担当と他行の利用者には見えない
+-- 6224: A2。承認 1段目が判断待ちで、承認 2段目はまだ判断できない
+-- 6225・6226: A3・A4。承認 1段目が差し戻す・否決する
+-- 6227: A5。6228: A6。6229: A7
+-- 6230: A8。組成の稟議だが、ファシリティ 6605 はこの稟議にかかっていない(6206 と同じ)
+insert into workflow.approval_request (id, organization_id, subject_type, subject_ref, title, body, drafter_id,
+                                       status, round, submitted_at, decided_at, version)
+values (6221, 6005, 'UC026_E2E', 'e2e:6221', 'E2E 次の段へ回す稟議', '設備資金の融資を承認してください。', 6121,
+        'IN_APPROVAL', 1, timestamp '2026-11-30 10:00:00', null, 1),
+       (6222, 6005, 'UC026_E2E', 'e2e:6222', 'E2E 最終決裁で承認する稟議', null, 6125, 'IN_APPROVAL', 1,
+        timestamp '2026-11-30 10:00:00', null, 1),
+       (6223, 6005, 'UC026_E2E', 'e2e:6223', 'E2E 関わった人だけに見える稟議', null, 6121, 'IN_APPROVAL', 1,
+        timestamp '2026-11-30 10:00:00', null, 0),
+       (6224, 6005, 'UC026_E2E', 'e2e:6224', 'E2E 前の段が判断待ちの稟議', null, 6121, 'IN_APPROVAL', 1,
+        timestamp '2026-11-30 10:00:00', null, 0),
+       (6225, 6005, 'UC026_E2E', 'e2e:6225', 'E2E 差し戻す稟議', null, 6135, 'IN_APPROVAL', 1,
+        timestamp '2026-11-30 10:00:00', null, 0),
+       (6226, 6005, 'UC026_E2E', 'e2e:6226', 'E2E 否決する稟議', null, 6139, 'IN_APPROVAL', 1,
+        timestamp '2026-11-30 10:00:00', null, 0),
+       (6227, 6005, 'UC026_E2E', 'e2e:6227', 'E2E コメントを忘れる稟議', null, 6121, 'IN_APPROVAL', 1,
+        timestamp '2026-11-30 10:00:00', null, 0),
+       (6228, 6005, 'UC026_E2E', 'e2e:6228', 'E2E 二つの画面で開く稟議', null, 6121, 'IN_APPROVAL', 1,
+        timestamp '2026-11-30 10:00:00', null, 0),
+       (6229, 6005, 'UC026_E2E', 'e2e:6229', 'E2E 判断をやめる稟議', null, 6121, 'IN_APPROVAL', 1,
+        timestamp '2026-11-30 10:00:00', null, 0),
+       (6230, 6005, 'FACILITY_FORMATION', 'facility:6605', 'E2E 業務が処理できない組成の稟議', null, 6121,
+        'IN_APPROVAL', 1, timestamp '2026-11-30 10:00:00', null, 0);
+insert into workflow.approval_attribute (request_id, name, value)
+values (6221, 'amount', 500000000);
+insert into workflow.approval_condition (request_id, name, value)
+values (6221, 'currency', 'JPY');
+
+insert into workflow.approval_step (id, request_id, round, kind, step_order, actor_id, auto_assigned, decision,
+                                    comment, decided_at)
+values (6701, 6221, 1, 'CONSULTATION', null, 6122, true, 'APPROVED', '異議なし', timestamp '2026-11-30 11:00:00'),
+       (6702, 6221, 1, 'MAIN', 1, 6123, true, 'PENDING', null, null),
+       (6703, 6221, 1, 'MAIN', 2, 6124, true, 'PENDING', null, null),
+       (6711, 6222, 1, 'MAIN', 1, 6126, true, 'APPROVED', null, timestamp '2026-11-30 11:00:00'),
+       (6712, 6222, 1, 'MAIN', 2, 6127, true, 'PENDING', null, null),
+       (6713, 6222, 1, 'REPORT', null, 6128, true, 'PENDING', null, null),
+       (6714, 6222, 1, 'REPORT', null, 6129, true, 'PENDING', null, null),
+       (6721, 6223, 1, 'MAIN', 1, 6130, true, 'PENDING', null, null),
+       (6731, 6224, 1, 'MAIN', 1, 6133, true, 'PENDING', null, null),
+       (6732, 6224, 1, 'MAIN', 2, 6134, true, 'PENDING', null, null),
+       (6741, 6225, 1, 'MAIN', 1, 6136, true, 'PENDING', null, null),
+       (6742, 6225, 1, 'MAIN', 2, 6137, true, 'PENDING', null, null),
+       (6743, 6225, 1, 'REPORT', null, 6138, true, 'PENDING', null, null),
+       (6751, 6226, 1, 'MAIN', 1, 6140, true, 'PENDING', null, null),
+       (6752, 6226, 1, 'MAIN', 2, 6141, true, 'PENDING', null, null),
+       (6753, 6226, 1, 'REPORT', null, 6142, true, 'PENDING', null, null),
+       (6761, 6227, 1, 'MAIN', 1, 6143, true, 'PENDING', null, null),
+       (6771, 6228, 1, 'MAIN', 1, 6144, true, 'PENDING', null, null),
+       (6772, 6228, 1, 'MAIN', 2, 6145, true, 'PENDING', null, null),
+       (6781, 6229, 1, 'MAIN', 1, 6146, true, 'PENDING', null, null),
+       (6791, 6230, 1, 'MAIN', 1, 6147, true, 'PENDING', null, null);
+
+-- 6230 の対象: 6505(組成中)のファシリティ 6605 は、稟議 6230 にかかっていない(UC-026 A8)。
+insert into syndicate.deal (id, borrower_organization_id, lead_organization_id, purpose, requested_amount,
+                            currency, requested_term_months, requested_repayment_method, status, applied_by,
+                            applied_at)
+values (6505, 6003, 6005, '運転資金', 100000000, 'JPY', 36, 'BULLET_PAYMENT', 'FORMING', 6121,
+        timestamp '2026-09-01 10:00:00');
+insert into facility.facility (id, deal_id, commitment_amount, currency, start_date, end_date, status,
+                               approval_request_id, version)
+values (6605, 6505, 100000000, 'JPY', date '2027-04-01', date '2028-03-31', 'DRAFT', null, 0);
+insert into facility.facility_share (facility_id, organization_id, amount)
+values (6605, 6005, 100000000);
