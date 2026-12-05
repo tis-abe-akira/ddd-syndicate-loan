@@ -28,7 +28,7 @@ public class NoticeBoxService {
     }
 
     /**
-     * UC-031 step 1、2(A1 は一覧が空になる)。一覧は既読にしない(BR-003)。
+     * UC-031 step 2 で示す一覧。
      *
      * @param notices     利用者宛てのお知らせ(届いた日時の新しい順)
      * @param unreadCount 未読の件数
@@ -37,6 +37,7 @@ public class NoticeBoxService {
     public record NoticeList(List<Notice> notices, int unreadCount, LocalDateTime listedAt) {
     }
 
+    /** UC-031 step 1、2(A1 は一覧が空になる)。一覧は既読にしない(BR-003)。 */
     public NoticeList list(boolean unreadOnly, ActingUser user) {
         // UC-031 BR-002: newest first, the unread ones countable and filterable.
         return new NoticeList(notices.findByRecipient(user.userId(), unreadOnly), notices.countUnread(user.userId()),

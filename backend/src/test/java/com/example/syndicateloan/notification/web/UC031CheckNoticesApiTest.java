@@ -130,6 +130,8 @@ class UC031CheckNoticesApiTest {
 
         var json = assertThat(result).bodyJson();
         json.extractingPath("$.kind").asString().isEqualTo("APPROVAL_REQUESTED");
+        json.extractingPath("$.message").asString().isEqualTo("承認の依頼が届きました。");
+        json.extractingPath("$.createdAt").asString().isEqualTo("2026-11-30T10:00:00");
         json.extractingPath("$.subjectRef").asString().isEqualTo("approval-request:2");
         json.extractingPath("$.readAt").asString().isEqualTo("2026-12-01T09:00:00");
         assertThat(readAt(middle)).isEqualTo(Timestamp.valueOf("2026-12-01 09:00:00"));
@@ -147,7 +149,8 @@ class UC031CheckNoticesApiTest {
     }
 
     @Test
-    @UseCase(id = "UC-031", scenario = "A3: お知らせが見つからない", businessRules = {"BR-001"})
+    @UseCase(id = "UC-031", scenario = "A3: お知らせが見つからない", businessRules = {"BR-001"},
+            requirements = {"NFR-007"})
     void hides_a_notice_addressed_to_someone_else() {
         assertProblem(open(colleagues, USER), 404, "/problems/not-found");
         assertProblem(open(999_999, USER), 404, "/problems/not-found");
@@ -155,6 +158,15 @@ class UC031CheckNoticesApiTest {
         assertThat(readAt(colleagues)).isNull();
         assertThat(list(USER, "")).bodyJson().extractingPath("$.notices[*].id").asArray()
                 .doesNotContain((int) colleagues);
+    }
+
+    @Test
+    @UseCase(id = "UC-031", scenario = "A5: 関係する稟議か融資案件へ移る", businessRules = {"BR-003", "BR-005"})
+    void gives_the_related_subject_to_move_to_and_marks_the_notice_read() {
+        // 移る操作は画面のもの。システムは移り先を示し、開いた時点で既読にする
+        assertThat(open(middle, USER)).bodyJson().extractingPath("$.subjectRef").asString()
+                .isEqualTo("approval-request:2");
+        assertThat(readAt(middle)).isEqualTo(Timestamp.valueOf("2026-12-01 09:00:00"));
     }
 
     // ---------------------------------------------------------------- A2: まとめて既読にする
@@ -176,6 +188,18 @@ class UC031CheckNoticesApiTest {
         assertThat(readAt(colleagues)).isNull();
         // 一覧に戻る
         assertThat(result).bodyJson().extractingPath("$.unreadCount").asNumber().isEqualTo(1);
+    }
+
+    @Test
+    @UseCase(id = "UC-031", scenario = "A2: 未読をまとめて既読にする", businessRules = {"BR-004"})
+    void marks_a_notice_delivered_exactly_at_the_list_time_but_not_one_a_second_later() {
+        long atTheList = insert(USER, "OTHER", null, "一覧と同時に届いた", "2026-12-01 08:45:00", null);
+        long aSecondLater = insert(USER, "OTHER", null, "1秒後に届いた", "2026-12-01 08:45:01", null);
+
+        assertThat(markAllRead(USER, "2026-12-01T08:45:00")).hasStatusOk();
+
+        assertThat(readAt(atTheList)).isEqualTo(Timestamp.valueOf("2026-12-01 09:00:00"));
+        assertThat(readAt(aSecondLater)).isNull();
     }
 
     @Test
