@@ -32,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>UC-030 BR-006: 照会は読むだけで、稟議、承認経路、判断、お知らせのどれも変えない。
  */
 @Service
+// UC-030 BR-006: read-only; nothing (requests, steps, decisions, notices) changes.
 @Transactional(readOnly = true)
 public class ApprovalInquiryService implements ApprovalInquiries {
 

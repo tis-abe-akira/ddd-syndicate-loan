@@ -60,6 +60,7 @@ class UC030InquireApprovalRequestsApiTest {
     static final long FORMER_APPROVER = 3106; // 3202 の回 1 にだけ段がある
     static final long ORG_ADMIN = 3107;
     static final long OTHER_BANK = 3110;
+    static final long OPERATIONS_ADMIN = 3190; // 運営 SPC の運用管理者
 
     @Autowired
     MockMvcTester mvc;
@@ -136,6 +137,9 @@ class UC030InquireApprovalRequestsApiTest {
         var json = assertThat(history(3202, APPROVER)).bodyJson();
 
         json.extractingPath("$.title").asString().isEqualTo("再申請した稟議");
+        json.extractingPath("$.subjectType").asString().isEqualTo("UC030_TYPE");
+        // 再申請した稟議の申請の日時は、再申請の日時
+        json.extractingPath("$.submittedAt").asString().isEqualTo("2026-11-28T10:00:00");
         json.extractingPath("$.status").asString().isEqualTo("IN_APPROVAL");
         json.extractingPath("$.round").asNumber().isEqualTo(2);
         json.extractingPath("$.rounds[*].round").asArray().containsExactly(1, 2);
@@ -194,6 +198,17 @@ class UC030InquireApprovalRequestsApiTest {
         assertProblem(history(3201, OTHER_BANK), 404, "/problems/not-found");
         assertProblem(history(3206, DRAFTER), 404, "/problems/not-found");
         assertProblem(history(999_999, DRAFTER), 404, "/problems/not-found");
+        // Failure Postconditions: 照会に失敗しても、稟議は変わらない
+        assertThat(jdbc.queryForObject("select version from workflow.approval_request where id = 3201",
+                Integer.class)).isEqualTo(3);
+    }
+
+    @Test
+    @UseCase(id = "UC-030", scenario = "A2: 稟議が見つからない", businessRules = {"BR-002"},
+            requirements = {"NFR-008"})
+    void shows_no_request_to_an_operations_admin_of_the_operating_company() {
+        assertThat(list(OPERATIONS_ADMIN, "")).bodyJson().extractingPath("$").asArray().isEmpty();
+        assertProblem(history(3201, OPERATIONS_ADMIN), 404, "/problems/not-found");
     }
 
     @Test

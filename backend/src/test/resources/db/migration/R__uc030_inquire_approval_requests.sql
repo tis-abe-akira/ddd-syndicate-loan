@@ -3,7 +3,8 @@
 
 insert into organization.organization (id, name, kind, created_at)
 values (3001, 'UC030 銀行', 'FINANCIAL_INSTITUTION', timestamp '2026-01-05 09:00:00'),
-       (3002, 'UC030 他行', 'FINANCIAL_INSTITUTION', timestamp '2026-01-05 09:00:00');
+       (3002, 'UC030 他行', 'FINANCIAL_INSTITUTION', timestamp '2026-01-05 09:00:00'),
+       (3009, 'UC030 運営 SPC', 'OPERATOR', timestamp '2026-01-05 09:00:00');
 insert into organization.position (id, organization_id, name, rank)
 values (3601, 3001, '課長', 2);
 insert into organization.app_user (id, organization_id, name, email, position_id, active)
@@ -14,10 +15,12 @@ values (3101, 3001, '起案者', 'drafter@uc030.example.com', null, true),
        (3105, 3001, '関わりのない担当', 'outsider@uc030.example.com', null, true),
        (3106, 3001, '前の回の承認者', 'former@uc030.example.com', 3601, true),
        (3107, 3001, '組織管理者', 'admin@uc030.example.com', null, true),
-       (3110, 3002, '他行の担当', 'other@uc030.example.com', null, true);
+       (3110, 3002, '他行の担当', 'other@uc030.example.com', null, true),
+       (3190, 3009, '運用管理者', 'ops@uc030.example.com', null, true);
 insert into organization.user_role (user_id, role)
 values (3101, 'BUSINESS_USER'), (3102, 'BUSINESS_USER'), (3103, 'BUSINESS_USER'), (3104, 'BUSINESS_USER'),
-       (3105, 'BUSINESS_USER'), (3106, 'BUSINESS_USER'), (3107, 'ORG_ADMIN'), (3110, 'BUSINESS_USER');
+       (3105, 'BUSINESS_USER'), (3106, 'BUSINESS_USER'), (3107, 'ORG_ADMIN'), (3110, 'BUSINESS_USER'),
+       (3190, 'OPERATIONS_ADMIN');
 
 -- 3201: 承認済。3202: 回 1 で前の回の承認者が差し戻し、再申請で回 2 の承認中。
 -- 3203: 否決(UC030_OTHER)。3204: 3203 の再起案で合議中(報告先 3104 は関わっていない)。
