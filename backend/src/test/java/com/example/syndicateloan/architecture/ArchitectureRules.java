@@ -26,6 +26,8 @@ final class ArchitectureRules {
 
     static final String TRANSACTIONAL = "org.springframework.transaction.annotation.Transactional";
     static final String JAKARTA_TRANSACTIONAL = "jakarta.transaction.Transactional";
+    static final String REST_CONTROLLER = "org.springframework.web.bind.annotation.RestController";
+    static final String PROFILE = "org.springframework.context.annotation.Profile";
 
     private final String root;
 
@@ -41,7 +43,8 @@ final class ArchitectureRules {
                 domainDoesNotDependOnOuterLayers(),
                 domainDoesNotUseFrameworks(),
                 domainTypesAreImmutable(),
-                transactionalPortsHaveNoDefaultMethods());
+                transactionalPortsHaveNoDefaultMethods(),
+                externalSystemMocksRunOnlyInDevAndTest());
     }
 
     /** ADR-002: workflow が依存してよいモジュールは organization だけ。 */
@@ -109,6 +112,18 @@ final class ArchitectureRules {
                 .allowEmptyShould(true);
     }
 
+    /**
+     * ADR-005: 外部サービスのモック(アダプタの {@code client} パッケージに置く、アプリの中の開発用エンドポイント)は、
+     * dev と test のプロファイルだけで動く。
+     */
+    ArchRule externalSystemMocksRunOnlyInDevAndTest() {
+        return classes().that().resideInAPackage(root + "..client..")
+                .and().areAnnotatedWith(REST_CONTROLLER)
+                .should(beActiveOnlyInProfiles("dev", "test"))
+                .because("ADR-005: 外部サービスのモックはアプリの中にあるので、dev と test 以外で動かないことをプロファイルで守る")
+                .allowEmptyShould(true);
+    }
+
     private DescribedPredicate<JavaClass> insideApplicationExcept(String... allowedModules) {
         return new DescribedPredicate<>("reside in a module of " + root + " other than " + List.of(allowedModules)) {
             @Override
@@ -139,6 +154,23 @@ final class ArchitectureRules {
         return javaClass.isAnnotatedWith(TRANSACTIONAL)
                 || javaClass.isAnnotatedWith(JAKARTA_TRANSACTIONAL)
                 || javaClass.isMetaAnnotatedWith(TRANSACTIONAL);
+    }
+
+    private static ArchCondition<JavaClass> beActiveOnlyInProfiles(String... profiles) {
+        List<String> allowed = List.of(profiles);
+        return new ArchCondition<>("be annotated @Profile with only " + allowed) {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                List<String> declared = javaClass.tryGetAnnotationOfType(PROFILE)
+                        .map(profile -> List.of((String[]) profile.get("value").orElse(new String[0])))
+                        .orElse(List.of());
+                if (declared.isEmpty() || !allowed.containsAll(declared)) {
+                    events.add(SimpleConditionEvent.violated(javaClass,
+                            javaClass.getName() + " is active in the profiles " + (declared.isEmpty() ? "(all)" : declared)
+                                    + ", not only in " + allowed));
+                }
+            }
+        };
     }
 
     private static ArchCondition<JavaClass> implementOnlyInterfacesWithoutDefaultMethods() {
