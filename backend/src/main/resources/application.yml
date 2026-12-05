@@ -16,3 +16,15 @@ spring:
 server:
   # 8080 は他のアプリが使っていることがあるので避ける。
   port: ${SERVER_PORT:18080}
+
+syndicate-loan:
+  # 金利指標サービス(C-011)。耐障害性はタイムアウトと、一時的な失敗のリトライ(ADR-004)。
+  rate-index:
+    # 本番では RATE_INDEX_BASE_URL で本物のサービスを指す。既定は、アプリの中のモック(dev と test のプロファイルだけで動く、ADR-005)。
+    base-url: ${RATE_INDEX_BASE_URL:http://localhost:${server.port}/mock/rate-index}
+    connect-timeout: 1s
+    read-timeout: 1s
+    # 一時的な失敗(時間内に応えない、接続できない、5xx)を、最初の呼び出しのあと何回までやり直すか、と、その間隔。
+    # 応えないときに担当者を待たせるのは、最長でおよそ 3 × read-timeout + 2 × retry-delay。
+    max-retries: 2
+    retry-delay: 100ms
