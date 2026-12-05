@@ -74,6 +74,7 @@ public record ApprovalHistory(
      *                     回の報告先の段は NOT_REPORTED(報告されなかった)
      * @param comment      コメント。なければ null
      * @param decidedAt    判断した日時。なければ null
+     * @param confirmedAt  報告先が報告を確認した日時(UC-027)。報告先の段でないか、まだ確認していなければ null
      */
     public record Step(
             StepKind kind,
@@ -83,6 +84,7 @@ public record ApprovalHistory(
             String actorName,
             String decision,
             String comment,
-            LocalDateTime decidedAt) {
+            LocalDateTime decidedAt,
+            LocalDateTime confirmedAt) {
     }
 }

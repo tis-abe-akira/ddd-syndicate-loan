@@ -41,6 +41,14 @@ public interface ApprovalRequestRepository {
     /** 利用者がその稟議に関わっているか: 起案者か、どれかの申請の回の段にいる(UC-030 BR-001)。 */
     boolean involves(long requestId, long userId);
 
+    /**
+     * 報告先の報告を確認し、確認した日時を記録する(UC-027 step 4)。確認できるのは、承認済の稟議の今の
+     * 申請の回の、報告済でまだ確認していない、その利用者の報告先の段だけ。
+     *
+     * @return 確認を記録したら true。確認できる段がなければ(すでに確認していた場合も)false
+     */
+    boolean confirmReport(long requestId, long userId, java.time.LocalDateTime confirmedAt);
+
     /** 利用者が今判断する番の稟議。 */
     List<AssignedApproval> findAssigned(long userId);
 }

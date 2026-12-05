@@ -13,6 +13,7 @@ import com.example.syndicateloan.workflow.ApprovalNotAllowedException;
 import com.example.syndicateloan.workflow.ApprovalNotFoundException;
 import com.example.syndicateloan.workflow.DecisionNotAllowedException;
 import com.example.syndicateloan.workflow.InvalidApprovalDraftException;
+import com.example.syndicateloan.workflow.ReportNotConfirmableException;
 import java.net.URI;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -98,6 +99,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ApprovalNotFoundException.class)
     ProblemDetail approvalNotFound(ApprovalNotFoundException e) {
         return problem(HttpStatus.NOT_FOUND, "not-found", e.getMessage());
+    }
+
+    /** UC-027 A2: 確認する報告がない。 */
+    @ExceptionHandler(ReportNotConfirmableException.class)
+    ProblemDetail reportNotConfirmable(ReportNotConfirmableException e) {
+        return problem(HttpStatus.CONFLICT, "report-not-confirmable", e.getMessage());
     }
 
     /** UC-025・UC-026 A2: 今は判断できない理由(reason)を添える。 */

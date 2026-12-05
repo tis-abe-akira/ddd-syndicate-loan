@@ -115,6 +115,11 @@ public class ApprovalStep extends TableImpl<ApprovalStepRecord> {
      */
     public final TableField<ApprovalStepRecord, LocalDateTime> DECIDED_AT = createField(DSL.name("decided_at"), SQLDataType.LOCALDATETIME(6), this, "");
 
+    /**
+     * The column <code>workflow.approval_step.confirmed_at</code>.
+     */
+    public final TableField<ApprovalStepRecord, LocalDateTime> CONFIRMED_AT = createField(DSL.name("confirmed_at"), SQLDataType.LOCALDATETIME(6), this, "");
+
     private ApprovalStep(Name alias, Table<ApprovalStepRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -218,6 +223,7 @@ public class ApprovalStep extends TableImpl<ApprovalStepRecord> {
     @Override
     public List<Check<ApprovalStepRecord>> getChecks() {
         return Arrays.asList(
+            Internal.createCheck(this, DSL.name("approval_step_confirmed_at_ck"), "(((confirmed_at IS NULL) OR (((kind)::text = 'REPORT'::text) AND ((decision)::text = 'NOTIFIED'::text))))", true),
             Internal.createCheck(this, DSL.name("approval_step_decided_at_ck"), "((((decision)::text = ANY ((ARRAY['PENDING'::character varying, 'SKIPPED'::character varying])::text[])) = (decided_at IS NULL)))", true),
             Internal.createCheck(this, DSL.name("approval_step_decision_ck"), "(((decision)::text = ANY ((ARRAY['PENDING'::character varying, 'APPROVED'::character varying, 'SENT_BACK'::character varying, 'REJECTED'::character varying, 'NOTIFIED'::character varying, 'SKIPPED'::character varying])::text[])))", true),
             Internal.createCheck(this, DSL.name("approval_step_kind_ck"), "(((kind)::text = ANY ((ARRAY['CONSULTATION'::character varying, 'MAIN'::character varying, 'REPORT'::character varying])::text[])))", true),

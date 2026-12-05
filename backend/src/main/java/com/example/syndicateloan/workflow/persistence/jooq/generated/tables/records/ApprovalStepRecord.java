@@ -174,6 +174,20 @@ public class ApprovalStepRecord extends UpdatableRecordImpl<ApprovalStepRecord> 
         return (LocalDateTime) get(10);
     }
 
+    /**
+     * Setter for <code>workflow.approval_step.confirmed_at</code>.
+     */
+    public void setConfirmedAt(LocalDateTime value) {
+        set(11, value);
+    }
+
+    /**
+     * Getter for <code>workflow.approval_step.confirmed_at</code>.
+     */
+    public LocalDateTime getConfirmedAt() {
+        return (LocalDateTime) get(11);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -197,7 +211,7 @@ public class ApprovalStepRecord extends UpdatableRecordImpl<ApprovalStepRecord> 
     /**
      * Create a detached, initialised ApprovalStepRecord
      */
-    public ApprovalStepRecord(Long id, Long requestId, Integer round, String kind, Integer stepOrder, Long positionId, Long actorId, Boolean autoAssigned, String decision, String comment, LocalDateTime decidedAt) {
+    public ApprovalStepRecord(Long id, Long requestId, Integer round, String kind, Integer stepOrder, Long positionId, Long actorId, Boolean autoAssigned, String decision, String comment, LocalDateTime decidedAt, LocalDateTime confirmedAt) {
         super(ApprovalStep.APPROVAL_STEP);
 
         setId(id);
@@ -211,6 +225,7 @@ public class ApprovalStepRecord extends UpdatableRecordImpl<ApprovalStepRecord> 
         setDecision(decision);
         setComment(comment);
         setDecidedAt(decidedAt);
+        setConfirmedAt(confirmedAt);
         resetTouchedOnNotNull();
     }
 }

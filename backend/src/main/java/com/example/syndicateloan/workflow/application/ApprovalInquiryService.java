@@ -91,7 +91,8 @@ public class ApprovalInquiryService implements ApprovalInquiries {
                     .add(new ApprovalHistory.Step(s.kind(), s.order(), position == null ? null : position.name(),
                             s.actorId(), nameOf(names, s.actorId()),
                             decisionShown(s.kind(), s.decision(), roundStep.round(), state), s.comment(),
-                            s.decidedAt()));
+                            // UC-030 BR-004: a reported step shows when the reportee confirmed it (UC-027).
+                            s.decidedAt(), roundStep.confirmedAt()));
         }
         List<ApprovalHistory.Round> rounds = byRound.entrySet().stream()
                 .map(e -> new ApprovalHistory.Round(e.getKey(), e.getValue()))

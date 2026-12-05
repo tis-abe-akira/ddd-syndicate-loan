@@ -198,6 +198,24 @@ public class JooqApprovalRequestRepository implements ApprovalRequestRepository 
     }
 
     @Override
+    public boolean confirmReport(long requestId, long userId, java.time.LocalDateTime confirmedAt) {
+        // UC-027 BR-002: only the confirmation time; status, decisions and comments stay.
+        return ctx.update(APPROVAL_STEP)
+                .set(APPROVAL_STEP.CONFIRMED_AT, confirmedAt)
+                .where(APPROVAL_STEP.REQUEST_ID.eq(requestId))
+                // UC-027 BR-001: the reportee themself, on a reported step of the approved round.
+                .and(APPROVAL_STEP.ACTOR_ID.eq(userId))
+                .and(APPROVAL_STEP.KIND.eq(StepKind.REPORT.name()))
+                .and(APPROVAL_STEP.DECISION.eq(StepDecision.NOTIFIED.name()))
+                .and(APPROVAL_STEP.ROUND.eq(DSL.select(APPROVAL_REQUEST.ROUND).from(APPROVAL_REQUEST)
+                        .where(APPROVAL_REQUEST.ID.eq(requestId))
+                        .and(APPROVAL_REQUEST.STATUS.eq(ApprovalStatus.APPROVED.name()))))
+                // UC-027 BR-003: confirmed once; the recorded time never changes.
+                .and(APPROVAL_STEP.CONFIRMED_AT.isNull())
+                .execute() == 1;
+    }
+
+    @Override
     public List<AssignedApproval> findAssigned(long userId) {
         // requests where the user has an undecided deciding step in the current round
         List<Long> ids = ctx.selectDistinct(APPROVAL_REQUEST.ID)
