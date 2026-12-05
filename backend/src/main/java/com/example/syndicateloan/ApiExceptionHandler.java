@@ -87,7 +87,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.FORBIDDEN, "forbidden", e.getMessage());
     }
 
-    /** UC-025・UC-026 A1: 他社の稟議は、存在するかどうかも分からない(NFR-007)。 */
+    /** UC-025・UC-026 A1、UC-030 A2: 他社の稟議と関わっていない稟議は、存在するかどうかも分からない(NFR-007)。 */
     @ExceptionHandler(ApprovalNotFoundException.class)
     ProblemDetail approvalNotFound(ApprovalNotFoundException e) {
         return problem(HttpStatus.NOT_FOUND, "not-found", e.getMessage());
