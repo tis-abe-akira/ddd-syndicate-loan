@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router'
+import { useState } from 'react'
 import type { ApprovalStatus, ApprovalSummary, AssignedApproval } from '../api/client'
 import { STATUSES, STATUS_LABEL, subjectTypeLabel } from '../lib/approval'
 import { formatDateTime } from '../lib/format'
@@ -18,6 +19,10 @@ export function ApprovalList({
   status: ApprovalStatus | undefined
   onStatusChange: (status: ApprovalStatus | undefined) => void
 }) {
+  // UC-030 BR-003: the subject types are the business's words, so the choices are the types of the listed requests.
+  const [subjectType, setSubjectType] = useState('')
+  const subjectTypes = [...new Set(requests.map((r) => r.subjectType))].sort()
+  const shown = subjectType === '' ? requests : requests.filter((r) => r.subjectType === subjectType)
   return (
     <div className="stack">
       <section className="stack" aria-labelledby="assigned-heading">
@@ -81,8 +86,25 @@ export function ApprovalList({
               </option>
             ))}
           </select>
+          <label className="row body-sm" htmlFor="approval-subject-type">
+            稟議の種類
+          </label>
+          <select
+            id="approval-subject-type"
+            className="text-input"
+            style={{ width: 'auto' }}
+            value={subjectType}
+            onChange={(event) => setSubjectType(event.target.value)}
+          >
+            <option value="">すべて</option>
+            {subjectTypes.map((t) => (
+              <option key={t} value={t}>
+                {subjectTypeLabel(t)}
+              </option>
+            ))}
+          </select>
         </div>
-        {requests.length === 0 ? (
+        {shown.length === 0 ? (
           <p className="muted" style={{ margin: 0 }}>
             照会できる稟議はありません。
           </p>
@@ -100,7 +122,7 @@ export function ApprovalList({
                 </tr>
               </thead>
               <tbody>
-                {requests.map((r) => (
+                {shown.map((r) => (
                   <tr key={r.id}>
                     <td>
                       <Link to="/approvals/$requestId" params={{ requestId: r.id }} className="text-link">

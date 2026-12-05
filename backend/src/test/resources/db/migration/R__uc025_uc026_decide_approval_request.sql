@@ -224,3 +224,102 @@ insert into facility.facility (id, deal_id, commitment_amount, currency, start_d
 values (6605, 6505, 100000000, 'JPY', date '2027-04-01', date '2028-03-31', 'DRAFT', null, 0);
 insert into facility.facility_share (facility_id, organization_id, amount)
 values (6605, 6005, 100000000);
+
+-- UC-025 の E2E テスト(frontend/e2e/UC-025-稟議に合議する.spec.ts)のテストデータ。
+-- UC-026 の E2E と同じく、テストごとに稟議と利用者を分け、お知らせは入れない。
+-- 起案者 6151 と承認者 6152 は、合議のまま終わる稟議で共有する(どのテストもこの二人としては操作しない)。
+insert into organization.organization (id, name, kind, created_at)
+values (6007, 'UC025 E2E 銀行', 'FINANCIAL_INSTITUTION', timestamp '2026-01-05 09:00:00'),
+       (6008, 'UC025 E2E 他行', 'FINANCIAL_INSTITUTION', timestamp '2026-01-05 09:00:00');
+
+insert into organization.app_user (id, organization_id, name, email, active)
+values (6151, 6007, 'E2E 起案者', 'drafter@uc025-e2e.example.com', true),
+       (6152, 6007, 'E2E 承認者', 'main1@uc025-e2e.example.com', true),
+       (6153, 6007, 'E2E 続行 合議 A', 'continue.consult.a@uc025-e2e.example.com', true),
+       (6154, 6007, 'E2E 続行 合議 B', 'continue.consult.b@uc025-e2e.example.com', true),
+       (6155, 6007, 'E2E 全員 合議 A', 'all.consult.a@uc025-e2e.example.com', true),
+       (6156, 6007, 'E2E 全員 合議 B', 'all.consult.b@uc025-e2e.example.com', true),
+       (6157, 6007, 'E2E 全員 承認 1段目', 'all.main1@uc025-e2e.example.com', true),
+       (6158, 6007, 'E2E 全員 承認 2段目', 'all.main2@uc025-e2e.example.com', true),
+       (6159, 6007, 'E2E A1 合議先', 'a1.consult@uc025-e2e.example.com', true),
+       (6160, 6007, 'E2E A1 関わりのない担当', 'a1.outsider@uc025-e2e.example.com', true),
+       (6161, 6008, 'E2E A1 他行の利用者', 'a1.other@uc025-e2e.example.com', true),
+       (6162, 6007, 'E2E A2 合議 A', 'a2.consult.a@uc025-e2e.example.com', true),
+       (6163, 6007, 'E2E A2 合議 B', 'a2.consult.b@uc025-e2e.example.com', true),
+       (6164, 6007, 'E2E A3 起案者', 'a3.drafter@uc025-e2e.example.com', true),
+       (6165, 6007, 'E2E A3 合議 A', 'a3.consult.a@uc025-e2e.example.com', true),
+       (6166, 6007, 'E2E A3 合議 B', 'a3.consult.b@uc025-e2e.example.com', true),
+       (6167, 6007, 'E2E A3 承認者', 'a3.main1@uc025-e2e.example.com', true),
+       (6168, 6007, 'E2E A3 報告先', 'a3.report@uc025-e2e.example.com', true),
+       (6169, 6007, 'E2E A4 起案者', 'a4.drafter@uc025-e2e.example.com', true),
+       (6170, 6007, 'E2E A4 合議 A', 'a4.consult.a@uc025-e2e.example.com', true),
+       (6171, 6007, 'E2E A4 合議 B', 'a4.consult.b@uc025-e2e.example.com', true),
+       (6172, 6007, 'E2E A4 承認者', 'a4.main1@uc025-e2e.example.com', true),
+       (6173, 6007, 'E2E A4 報告先', 'a4.report@uc025-e2e.example.com', true),
+       (6174, 6007, 'E2E A5 合議先', 'a5.consult@uc025-e2e.example.com', true),
+       (6175, 6007, 'E2E A6 合議 A', 'a6.consult.a@uc025-e2e.example.com', true),
+       (6176, 6007, 'E2E A6 合議 B', 'a6.consult.b@uc025-e2e.example.com', true),
+       (6177, 6007, 'E2E A7 合議先', 'a7.consult@uc025-e2e.example.com', true);
+insert into organization.user_role (user_id, role)
+select id, 'BUSINESS_USER' from organization.app_user where id between 6151 and 6177;
+
+-- 6241: 主シナリオ(全員はまだ承認していない)。合議 A・B が判断待ち
+-- 6242: 主シナリオ(全員が承認する)。合議 A が承認済み、合議 B の番。メイントラックは 2段
+-- 6243: A1。関わりのない担当と他行の利用者には見えない
+-- 6244: A2。合議 A がすでに承認した
+-- 6245・6246: A3・A4。合議 A が差し戻す・否決する。合議 B と承認者は判断待ち、報告先がいる
+-- 6247: A5。6248: A6(合議 A が開いた後、合議 B が差し戻す)。6249: A7
+insert into workflow.approval_request (id, organization_id, subject_type, subject_ref, title, body, drafter_id,
+                                       status, round, submitted_at, decided_at, version)
+values (6241, 6007, 'UC025_E2E', 'e2e:6241', 'E2E 合議を続ける稟議', '運転資金の融資に合議してください。', 6151,
+        'IN_CONSULTATION', 1, timestamp '2026-11-30 10:00:00', null, 0),
+       (6242, 6007, 'UC025_E2E', 'e2e:6242', 'E2E 承認中へ進める稟議', null, 6151, 'IN_CONSULTATION', 1,
+        timestamp '2026-11-30 10:00:00', null, 1),
+       (6243, 6007, 'UC025_E2E', 'e2e:6243', 'E2E 合議先だけに見える稟議', null, 6151, 'IN_CONSULTATION', 1,
+        timestamp '2026-11-30 10:00:00', null, 0),
+       (6244, 6007, 'UC025_E2E', 'e2e:6244', 'E2E 合議を済ませた稟議', null, 6151, 'IN_CONSULTATION', 1,
+        timestamp '2026-11-30 10:00:00', null, 1),
+       (6245, 6007, 'UC025_E2E', 'e2e:6245', 'E2E 合議先が差し戻す稟議', null, 6164, 'IN_CONSULTATION', 1,
+        timestamp '2026-11-30 10:00:00', null, 0),
+       (6246, 6007, 'UC025_E2E', 'e2e:6246', 'E2E 合議先が否決する稟議', null, 6169, 'IN_CONSULTATION', 1,
+        timestamp '2026-11-30 10:00:00', null, 0),
+       (6247, 6007, 'UC025_E2E', 'e2e:6247', 'E2E 合議でコメントを忘れる稟議', null, 6151, 'IN_CONSULTATION', 1,
+        timestamp '2026-11-30 10:00:00', null, 0),
+       (6248, 6007, 'UC025_E2E', 'e2e:6248', 'E2E 合議の間に差し戻される稟議', null, 6151, 'IN_CONSULTATION', 1,
+        timestamp '2026-11-30 10:00:00', null, 0),
+       (6249, 6007, 'UC025_E2E', 'e2e:6249', 'E2E 合議をやめる稟議', null, 6151, 'IN_CONSULTATION', 1,
+        timestamp '2026-11-30 10:00:00', null, 0);
+insert into workflow.approval_attribute (request_id, name, value)
+values (6241, 'amount', 300000000);
+insert into workflow.approval_condition (request_id, name, value)
+values (6241, 'currency', 'JPY');
+
+insert into workflow.approval_step (id, request_id, round, kind, step_order, actor_id, auto_assigned, decision,
+                                    comment, decided_at)
+values (6801, 6241, 1, 'CONSULTATION', null, 6153, true, 'PENDING', null, null),
+       (6802, 6241, 1, 'CONSULTATION', null, 6154, true, 'PENDING', null, null),
+       (6803, 6241, 1, 'MAIN', 1, 6152, true, 'PENDING', null, null),
+       (6811, 6242, 1, 'CONSULTATION', null, 6155, true, 'APPROVED', '異議なし', timestamp '2026-11-30 11:00:00'),
+       (6812, 6242, 1, 'CONSULTATION', null, 6156, true, 'PENDING', null, null),
+       (6813, 6242, 1, 'MAIN', 1, 6157, true, 'PENDING', null, null),
+       (6814, 6242, 1, 'MAIN', 2, 6158, true, 'PENDING', null, null),
+       (6821, 6243, 1, 'CONSULTATION', null, 6159, true, 'PENDING', null, null),
+       (6822, 6243, 1, 'MAIN', 1, 6152, true, 'PENDING', null, null),
+       (6831, 6244, 1, 'CONSULTATION', null, 6162, true, 'APPROVED', null, timestamp '2026-11-30 11:00:00'),
+       (6832, 6244, 1, 'CONSULTATION', null, 6163, true, 'PENDING', null, null),
+       (6833, 6244, 1, 'MAIN', 1, 6152, true, 'PENDING', null, null),
+       (6841, 6245, 1, 'CONSULTATION', null, 6165, true, 'PENDING', null, null),
+       (6842, 6245, 1, 'CONSULTATION', null, 6166, true, 'PENDING', null, null),
+       (6843, 6245, 1, 'MAIN', 1, 6167, true, 'PENDING', null, null),
+       (6844, 6245, 1, 'REPORT', null, 6168, true, 'PENDING', null, null),
+       (6851, 6246, 1, 'CONSULTATION', null, 6170, true, 'PENDING', null, null),
+       (6852, 6246, 1, 'CONSULTATION', null, 6171, true, 'PENDING', null, null),
+       (6853, 6246, 1, 'MAIN', 1, 6172, true, 'PENDING', null, null),
+       (6854, 6246, 1, 'REPORT', null, 6173, true, 'PENDING', null, null),
+       (6861, 6247, 1, 'CONSULTATION', null, 6174, true, 'PENDING', null, null),
+       (6862, 6247, 1, 'MAIN', 1, 6152, true, 'PENDING', null, null),
+       (6871, 6248, 1, 'CONSULTATION', null, 6175, true, 'PENDING', null, null),
+       (6872, 6248, 1, 'CONSULTATION', null, 6176, true, 'PENDING', null, null),
+       (6873, 6248, 1, 'MAIN', 1, 6152, true, 'PENDING', null, null),
+       (6881, 6249, 1, 'CONSULTATION', null, 6177, true, 'PENDING', null, null),
+       (6882, 6249, 1, 'MAIN', 1, 6152, true, 'PENDING', null, null);
