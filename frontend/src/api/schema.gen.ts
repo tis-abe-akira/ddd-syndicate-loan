@@ -68,6 +68,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/drawdowns/{drawdownId}/contribution/approval-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/drawdowns/{drawdownId}/contribution/approval-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["propose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/deals/{dealId}/facility/approval-resubmission": {
         parameters: {
             query?: never;
@@ -93,7 +125,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["submit"];
+        post: operations["submit_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -196,6 +228,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/drawdowns/{drawdownId}/contribution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["open_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/drawdown-contributions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/acting-users": {
         parameters: {
             query?: never;
@@ -251,7 +315,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["propose"];
+        get: operations["propose_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -283,7 +347,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_1"];
+        get: operations["list_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -458,6 +522,67 @@ export interface components {
             repaymentMethod: string;
             repaymentCycle: string;
             contributions: components["schemas"]["ContributionResponse"][];
+        };
+        ContributionApprovalRequest: {
+            /** Format: int32 */
+            requestRevision: number;
+            answer: string | null;
+            amount: number | null;
+            /** Format: int64 */
+            routeRuleId: number;
+            /** Format: int32 */
+            routeRuleVersion: number;
+            title: string | null;
+            body: string | null;
+            steps: components["schemas"]["ContributionApprovalStepRequest"][];
+        };
+        ContributionApprovalStepRequest: {
+            kind: string;
+            /** Format: int32 */
+            order: number | null;
+            /** Format: int64 */
+            userId: number | null;
+        };
+        ContributionApprovalResponse: {
+            /** Format: int64 */
+            requestId: number;
+            status: string;
+        };
+        ContributionAnswerRequest: {
+            /** Format: int32 */
+            requestRevision: number;
+            answer: string | null;
+            amount: number | null;
+        };
+        ContributionApprovalProposalResponse: {
+            /** Format: int64 */
+            drawdownId: number;
+            /** Format: int32 */
+            requestRevision: number;
+            /** @enum {string} */
+            answer: "PENDING" | "ACCEPTED" | "DECLINED" | "INCREASED";
+            amount: number;
+            /** Format: int64 */
+            routeRuleId: number;
+            /** Format: int32 */
+            routeRuleVersion: number;
+            title: string;
+            steps: components["schemas"]["ContributionRouteStepResponse"][];
+        };
+        ContributionRouteCandidateResponse: {
+            /** Format: int64 */
+            userId: number;
+            name: string;
+            positionName: string | null;
+        };
+        ContributionRouteStepResponse: {
+            kind: string;
+            /** Format: int32 */
+            order: number | null;
+            positionName: string | null;
+            /** Format: int64 */
+            userId: number | null;
+            candidates: components["schemas"]["ContributionRouteCandidateResponse"][];
         };
         ApprovalStepRequest: {
             kind: string;
@@ -644,6 +769,56 @@ export interface components {
         };
         BaseRateResponse: {
             rate: number;
+        };
+        ContributionRequestView: {
+            /** Format: int64 */
+            drawdownId: number;
+            /** Format: int64 */
+            facilityId: number;
+            /** @enum {string} */
+            drawdownStatus: "REQUESTED" | "EXECUTED" | "CANCELLED";
+            amount: number;
+            purpose: string;
+            /** Format: date */
+            drawdownDate: string;
+            annualInterestRate: number;
+            /** Format: int32 */
+            termMonths: number;
+            repaymentMethod: string;
+            repaymentCycle: string;
+            /** Format: int64 */
+            organizationId: number;
+            organizationName: string;
+            requestedAmount: number;
+            contributionRoom: number;
+            /** Format: int32 */
+            requestRevision: number;
+            /** @enum {string} */
+            answer: "PENDING" | "ACCEPTED" | "DECLINED" | "INCREASED";
+            answeredAmount: number | null;
+            /** Format: int64 */
+            approvalRequestId: number | null;
+            /** @enum {string|null} */
+            blockedReason: "DRAWDOWN_CANCELLED" | "DRAWDOWN_EXECUTED" | "ANSWER_CONFIRMED" | "APPROVAL_IN_PROGRESS" | null;
+        };
+        ContributionRequestSummary: {
+            /** Format: int64 */
+            drawdownId: number;
+            /** Format: int64 */
+            facilityId: number;
+            /** @enum {string} */
+            drawdownStatus: "REQUESTED" | "EXECUTED" | "CANCELLED";
+            amount: number;
+            /** Format: date */
+            drawdownDate: string;
+            requestedAmount: number;
+            /** @enum {string} */
+            answer: "PENDING" | "ACCEPTED" | "DECLINED" | "INCREASED";
+            answeredAmount: number | null;
+            /** Format: int64 */
+            approvalRequestId: number | null;
+            /** @enum {string|null} */
+            blockedReason: "DRAWDOWN_CANCELLED" | "DRAWDOWN_EXECUTED" | "ANSWER_CONFIRMED" | "APPROVAL_IN_PROGRESS" | null;
         };
         ActiveUser: {
             /** Format: int64 */
@@ -937,6 +1112,58 @@ export interface operations {
             };
         };
     };
+    submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawdownId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContributionApprovalRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ContributionApprovalResponse"];
+                };
+            };
+        };
+    };
+    propose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawdownId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContributionAnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ContributionApprovalProposalResponse"];
+                };
+            };
+        };
+    };
     resubmit: {
         parameters: {
             query?: never;
@@ -963,7 +1190,7 @@ export interface operations {
             };
         };
     };
-    submit: {
+    submit_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -1129,6 +1356,48 @@ export interface operations {
             };
         };
     };
+    open_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawdownId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ContributionRequestView"];
+                };
+            };
+        };
+    };
+    list_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ContributionRequestSummary"][];
+                };
+            };
+        };
+    };
     actingUsers: {
         parameters: {
             query?: never;
@@ -1193,7 +1462,7 @@ export interface operations {
             };
         };
     };
-    propose: {
+    propose_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -1237,7 +1506,7 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    list_2: {
         parameters: {
             query?: {
                 status?: "DRAFT" | "IN_CONSULTATION" | "IN_APPROVAL" | "APPROVED" | "REJECTED";
