@@ -1,8 +1,10 @@
 package com.example.syndicateloan;
 
+import com.example.syndicateloan.loan.ContributionRoomExceededException;
 import com.example.syndicateloan.organization.UnauthenticatedException;
 import com.example.syndicateloan.shared.BusinessRuleException;
 import com.example.syndicateloan.shared.ConcurrentChangeException;
+import com.example.syndicateloan.shared.ExternalSystemException;
 import com.example.syndicateloan.shared.ForbiddenException;
 import com.example.syndicateloan.shared.InvalidInputException;
 import com.example.syndicateloan.notification.NoticeNotFoundException;
@@ -60,6 +62,20 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConcurrentChangeException.class)
     ProblemDetail concurrentChange(ConcurrentChangeException e) {
         return problem(HttpStatus.CONFLICT, "concurrent-change", e.getMessage());
+    }
+
+    /** 外部サービスが応えない(UC-016 A1)。外部サービスの返した文言は見せない。 */
+    @ExceptionHandler(ExternalSystemException.class)
+    ProblemDetail externalSystemUnavailable(ExternalSystemException e) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "external-system-unavailable", e.getMessage());
+    }
+
+    /** UC-016 A6: 拠出の余地を超える参加金融機関と、その超える額(excesses)を添える。 */
+    @ExceptionHandler(ContributionRoomExceededException.class)
+    ProblemDetail contributionRoomExceeded(ContributionRoomExceededException e) {
+        ProblemDetail problem = problem(HttpStatus.CONFLICT, "contribution-room-exceeded", e.getMessage());
+        problem.setProperty("excesses", e.excesses());
+        return problem;
     }
 
     /** UC-024 A1・A2・A3: 理由(reason)と、進んでいるか否決された稟議(existingRequestId)を添える。 */

@@ -3,3 +3,13 @@ spring:
   flyway:
     # 画面を試すためのサンプルデータを、dev のときだけ入れる。
     locations: classpath:db/migration,classpath:db/dev-seed
+
+syndicate-loan:
+  mock:
+    # 金利指標サービスのモック(ADR-005)。基準金利を得られないとき(UC-016 A1)を画面で試すために切り替える。
+    rate-index:
+      rate: 0.5
+      # syndicate-loan.rate-index.read-timeout(1s)より長くすると、時間内に応えない。
+      delay: 0ms
+      # true にすると 503 を返す。
+      error: false

@@ -4,6 +4,7 @@ import static com.example.syndicateloan.organization.persistence.jooq.generated.
 
 import com.example.syndicateloan.organization.domain.OrganizationRepository;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import org.jooq.DSLContext;
 import org.springframework.stereotype.Repository;
@@ -26,5 +27,14 @@ public class JooqOrganizationRepository implements OrganizationRepository {
                 .from(ORGANIZATION_)
                 .where(ORGANIZATION_.ID.in(organizationIds))
                 .fetchMap(ORGANIZATION_.ID, ORGANIZATION_.NAME);
+    }
+
+    @Override
+    public List<Long> findIdsInRegistrationOrder(Collection<Long> organizationIds) {
+        return ctx.select(ORGANIZATION_.ID)
+                .from(ORGANIZATION_)
+                .where(ORGANIZATION_.ID.in(organizationIds))
+                .orderBy(ORGANIZATION_.CREATED_AT, ORGANIZATION_.ID)
+                .fetch(ORGANIZATION_.ID);
     }
 }

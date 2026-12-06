@@ -46,7 +46,8 @@ class ArchitectureRulesSelfTest {
                 new NamedRule("domain does not depend on outer layers", ArchitectureRules::domainDoesNotDependOnOuterLayers),
                 new NamedRule("domain does not use frameworks", ArchitectureRules::domainDoesNotUseFrameworks),
                 new NamedRule("domain types are immutable", ArchitectureRules::domainTypesAreImmutable),
-                new NamedRule("transactional ports have no default methods", ArchitectureRules::transactionalPortsHaveNoDefaultMethods));
+                new NamedRule("transactional ports have no default methods", ArchitectureRules::transactionalPortsHaveNoDefaultMethods),
+                new NamedRule("external system mocks run only in dev and test", ArchitectureRules::externalSystemMocksRunOnlyInDevAndTest));
     }
 
     private record NamedRule(String name, Function<ArchitectureRules, ArchRule> rule) {

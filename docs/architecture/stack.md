@@ -106,6 +106,11 @@ reference and corrects them. Do not edit the rows by hand; rerun the layer skill
 | Persistence | jooq-persistence | Name | `<Aggregate>Repository` (`@Repository` with a `DSLContext`, or the adapter implementing that outbound port in a hexagonal layout), named after the aggregate root, never a use case |
 | Persistence | jooq-persistence-test | Test | `@UseCase(id = "UC-XXX", scenario = "…", businessRules = {"BR-YYY"}, requirements = {"NFR-XXX"})` on every repository test method |
 | Persistence | jooq-persistence-test | Name | `UC<id><Name>RepositoryTest`, e.g. `UC001RegisterPersonRepositoryTest`; test data in `src/test/resources/db/migration/R__uc<id>_<slug>.sql` |
+| Client      | spring-client    | Code | `UC-XXX` in the Javadoc of the outbound port method that realizes a step or an alternative flow |
+| Client      | spring-client    | Code | `// UC-XXX BR-YYY:` directly above an adapter check that enforces a rule of the external system |
+| Client      | spring-client    | Name | `<System>Client` port interfaces; `<System>RestClient` / `<System>Publisher` adapters implementing them |
+| Client      | spring-client-test | Test | `@UseCase(id = "UC-XXX", scenario = "…")` on every adapter test method |
+| Client      | spring-client-test | Name | `<System>ClientTest` adapter tests; `<System>ClientFake` in the test sources |
 | Service     | spring-service   | Code | `// UC-XXX BR-YYY:` directly above the service method or guard clause that enforces the rule |
 | Service     | spring-service   | Code | `UC-XXX` in the Javadoc of the public service method that realizes a step or an alternative flow |
 | Service     | spring-service   | Name | `<Entity>Service` classes annotated `@Service`; domain exceptions `<Reason>Exception` |

@@ -60,6 +60,11 @@
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
         <dependency>
+            <!-- 外部サービス(金利指標)のアダプタが使う RestClient.Builder(ADR-004) -->
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-jooq</artifactId>
         </dependency>
@@ -80,6 +85,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- アダプタのテストの MockRestServiceServer(ADR-005) -->
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient-test</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -249,6 +260,38 @@
                                         </database>
                                         <target>
                                             <packageName>com.example.syndicateloan.notification.persistence.jooq.generated</packageName>
+                                            <directory>src/main/java</directory>
+                                        </target>
+                                    </generator>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>loan</id>
+                                <goals><goal>generate</goal></goals>
+                                <phase>none</phase>
+                                <configuration>
+                                    <generator>
+                                        <database>
+                                            <inputSchema>loan</inputSchema>
+                                        </database>
+                                        <target>
+                                            <packageName>com.example.syndicateloan.loan.persistence.jooq.generated</packageName>
+                                            <directory>src/main/java</directory>
+                                        </target>
+                                    </generator>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>shared</id>
+                                <goals><goal>generate</goal></goals>
+                                <phase>none</phase>
+                                <configuration>
+                                    <generator>
+                                        <database>
+                                            <inputSchema>shared</inputSchema>
+                                        </database>
+                                        <target>
+                                            <packageName>com.example.syndicateloan.shared.persistence.jooq.generated</packageName>
                                             <directory>src/main/java</directory>
                                         </target>
                                     </generator>
