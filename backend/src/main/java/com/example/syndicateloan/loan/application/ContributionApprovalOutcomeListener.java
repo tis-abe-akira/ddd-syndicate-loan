@@ -56,9 +56,9 @@ public class ContributionApprovalOutcomeListener {
                         drawdowns.updateContribution(confirmed);
                         notifyLeadBank(request, confirmed);
                     });
-            // UC-017 BR-003: A rejected answer stays pending; only a redraft with new conditions follows.
+            // UC-017 BR-003: A rejected answer stays pending; it is not drafted again (A5).
             case REJECTED -> contribution.releasedFrom(event.requestId()).ifPresent(drawdowns::updateContribution);
-            // UC-024 BR-009: a request sent back stays open for its resubmission; the answer waits for it.
+            // UC-017 BR-003: A request sent back is not resubmitted; the answer stays in approval.
             case SENT_BACK -> {
             }
         }
