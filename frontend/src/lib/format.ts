@@ -17,3 +17,10 @@ export function formatDateTime(isoDateTime: string): string {
   const [hour = '0', minute = '00'] = time.split(':')
   return `${formatDate(date)} ${Number(hour)}:${minute}`
 }
+
+const percent = new Intl.NumberFormat('ja-JP', { maximumFractionDigits: 6 })
+
+/** A rate in percent per year, e.g. "1.25%". */
+export function formatPercent(rate: number): string {
+  return `${percent.format(rate)}%`
+}
