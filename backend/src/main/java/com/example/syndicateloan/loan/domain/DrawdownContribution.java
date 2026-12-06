@@ -63,7 +63,7 @@ public record DrawdownContribution(
         if (amount == null) {
             errors.add(new FieldError("amount", "拠出額を入力してください。"));
         }
-        // C-013: An amount is a whole number of yen.
+        // UC-017 BR-007 (C-013): An amount is a whole number of yen.
         else if (amount.stripTrailingZeros().scale() > 0) {
             errors.add(new FieldError("amount", "拠出額は円単位の整数で入力してください。"));
         } else if (amount.signum() < 0) {
@@ -128,6 +128,7 @@ public record DrawdownContribution(
     }
 
     // UC-017 BR-001: accepted = requested, declined = 0 yen, increased > requested (A3).
+    // UC-017 BR-006: A participant asked for 0 yen answers by the same rule.
     private Optional<String> mismatch(ContributionAnswer chosen, BigDecimal amount) {
         return switch (chosen) {
             case ACCEPTED -> amount.compareTo(requestedAmount) == 0 ? Optional.empty()

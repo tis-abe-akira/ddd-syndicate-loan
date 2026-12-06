@@ -38,7 +38,7 @@ final class ContributionApprovalSubject {
                 + ")への拠出の回答";
         // UC-017 BR-004: the route attribute is the amount; the credit score waits for its source (#91).
         Map<String, BigDecimal> attributes = Map.of("amount", reply.amount());
-        // UC-017 BR-004: the conditions compared on redraft: requested amount, answer and amount.
+        // UC-017 BR-004: the conditions are the requested amount, the answer and the amount.
         Map<String, String> conditions = Map.of(
                 REQUESTED_AMOUNT, contribution.requestedAmount().toPlainString(),
                 ANSWER, reply.answer().name(),

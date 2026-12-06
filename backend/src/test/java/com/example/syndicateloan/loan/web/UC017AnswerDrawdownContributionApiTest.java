@@ -295,7 +295,7 @@ class UC017AnswerDrawdownContributionApiTest {
     }
 
     @Test
-    @UseCase(id = "UC-017", businessRules = {"BR-003"})
+    @UseCase(id = "UC-017", scenario = "A5: 回答の稟議を出し直せない", businessRules = {"BR-003"})
     void a_rejected_answer_stays_pending_and_cannot_be_drafted_again_unchanged() {
         Map<Long, List<String>> othersBefore = contributionsExcept(REQUESTED, A);
         long requestId = submitted(REQUESTED, A_USER, "ACCEPTED", "6000000");
@@ -307,10 +307,39 @@ class UC017AnswerDrawdownContributionApiTest {
         assertThat(contribution(REQUESTED, A).subList(0, 3)).containsExactly("6000000", "PENDING", null);
         assertThat(confirmationNotices(REQUESTED)).isEmpty();
         assertThat(contributionsExcept(REQUESTED, A)).isEqualTo(othersBefore);
-        // 否決の後は、条件を変えた再起案(UC-029)に限る。同じ条件の新しい起案はできない
+        // A5: 否決された依頼額への回答の稟議は出し直せない
         MvcTestResult again = propose(REQUESTED, A_USER, 1, "ACCEPTED", "6000000");
         assertProblem(again, 409, "/problems/approval-not-allowed");
         assertThat(again).bodyJson().extractingPath("$.reason").asString().isEqualTo("REJECTED");
+    }
+
+    @Test
+    @UseCase(id = "UC-017", scenario = "A5: 回答の稟議を出し直せない", businessRules = {"BR-003"})
+    void a_rejected_answer_cannot_be_drafted_again_even_with_another_answer() {
+        long requestId = submitted(REQUESTED, A_USER, "ACCEPTED", "6000000");
+        decide(requestId, A_MANAGER, "REJECT");
+
+        // 回答と拠出額を変えても、同じ依頼額への回答の稟議は出し直せない(再起案 UC-029 もしない)
+        MvcTestResult again = propose(REQUESTED, A_USER, 1, "DECLINED", "0");
+
+        assertProblem(again, 409, "/problems/approval-not-allowed");
+        assertThat(again).bodyJson().extractingPath("$.reason").asString().isEqualTo("REJECTED");
+        assertThat(contribution(REQUESTED, A).subList(0, 3)).containsExactly("6000000", "PENDING", null);
+    }
+
+    @Test
+    @UseCase(id = "UC-017", businessRules = {"BR-003"})
+    void an_approval_after_the_drawdown_was_executed_does_not_confirm_the_answer() {
+        long requestId = submitted(REQUESTED, A_USER, "ACCEPTED", "6000000");
+        // リード銀行がドローダウンを実行した(UC-018。未実装のため行を書き換える)
+        jdbc.update("update loan.drawdown set status = 'EXECUTED', executed_at = timestamp '2026-12-15 10:00:00', version = version + 1 where id = ?", REQUESTED);
+
+        decide(requestId, A_MANAGER, "APPROVE");
+
+        assertThat(jdbc.queryForObject("select status from workflow.approval_request where id = ?", String.class,
+                requestId)).isEqualTo("APPROVED");
+        assertThat(contribution(REQUESTED, A).subList(0, 3)).containsExactly("6000000", "PENDING", null);
+        assertThat(confirmationNotices(REQUESTED)).isEmpty();
     }
 
     @Test
@@ -522,6 +551,25 @@ class UC017AnswerDrawdownContributionApiTest {
     @UseCase(id = "UC-017", scenario = "A3: 回答と拠出額が合わない", businessRules = {"BR-001"})
     void refuses_an_acceptance_one_yen_above_the_requested_amount() {
         assertInvalid(propose(REQUESTED, A_USER, 1, "ACCEPTED", "6000001"), "amount");
+    }
+
+    @Test
+    @UseCase(id = "UC-017", businessRules = {"BR-001", "BR-006"})
+    void a_participant_asked_for_zero_yen_can_answer() {
+        // UC-016 の按分の端数で、A への依頼額が0円になった(合計は変えない)
+        jdbc.update("update loan.drawdown_contribution set requested_amount = 0 where drawdown_id = ? and organization_id = ?",
+                REQUESTED, A);
+        jdbc.update("update loan.drawdown_contribution set requested_amount = 11000000 where drawdown_id = ? and organization_id = ?",
+                REQUESTED, LEAD);
+
+        assertThat(propose(REQUESTED, A_USER, 1, "ACCEPTED", "0")).hasStatusOk();
+        assertThat(propose(REQUESTED, A_USER, 1, "DECLINED", "0")).hasStatusOk();
+        assertThat(propose(REQUESTED, A_USER, 1, "INCREASED", "1")).hasStatusOk();
+        assertInvalid(propose(REQUESTED, A_USER, 1, "INCREASED", "0"), "amount");
+
+        long requestId = submitted(REQUESTED, A_USER, "INCREASED", "1");
+        decide(requestId, A_MANAGER, "APPROVE");
+        assertThat(contribution(REQUESTED, A).subList(0, 3)).containsExactly("0", "INCREASED", "1");
     }
 
     @Test
