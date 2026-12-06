@@ -32,6 +32,14 @@ export type RequestedDrawdown = Schemas['RequestedDrawdown']
 export type DrawdownRequest = Schemas['DrawdownRequest']
 export type DrawdownResponse = Schemas['DrawdownResponse']
 export type BaseRate = Schemas['BaseRateResponse']
+export type ContributionRequestSummary = Schemas['ContributionRequestSummary']
+export type ContributionRequestView = Schemas['ContributionRequestView']
+export type ContributionAnswer = ContributionRequestView['answer']
+export type ContributionBlockedReason = NonNullable<ContributionRequestView['blockedReason']>
+export type ContributionAnswerRequest = Schemas['ContributionAnswerRequest']
+export type ContributionApprovalProposal = Schemas['ContributionApprovalProposalResponse']
+export type ContributionApprovalRequest = Schemas['ContributionApprovalRequest']
+export type ContributionApprovalResponse = Schemas['ContributionApprovalResponse']
 
 /** A field the backend asks to correct (UC-015 A5). */
 export type FieldError = { field: string; message: string }
@@ -118,4 +126,17 @@ export const api = {
   baseRate: (facilityId: number) => request<BaseRate>(`/api/facilities/${facilityId}/base-rate`),
   requestDrawdown: (facilityId: number, body: DrawdownRequest) =>
     request<DrawdownResponse>(`/api/facilities/${facilityId}/drawdowns`, { method: 'POST', body: JSON.stringify(body) }),
+  // UC-017
+  contributionRequests: () => request<ContributionRequestSummary[]>('/api/drawdown-contributions'),
+  contributionRequest: (drawdownId: number) => request<ContributionRequestView>(`/api/drawdowns/${drawdownId}/contribution`),
+  proposeContributionApproval: (drawdownId: number, body: ContributionAnswerRequest) =>
+    request<ContributionApprovalProposal>(`/api/drawdowns/${drawdownId}/contribution/approval-proposal`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  submitContributionApproval: (drawdownId: number, body: ContributionApprovalRequest) =>
+    request<ContributionApprovalResponse>(`/api/drawdowns/${drawdownId}/contribution/approval-request`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
 }

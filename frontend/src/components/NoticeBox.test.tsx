@@ -50,6 +50,14 @@ describe('NoticeBox', () => {
     expect(within(status).getByRole('link', { name: '稟議 #7 を開く' })).toHaveAttribute('href', '/approvals/7')
   })
 
+  it('opens the organization’s contribution request from a drawdown notice (UC-017 step 1, #92)', async () => {
+    const opened = { id: 4, kind: 'OTHER', message: 'ドローダウンへの拠出の依頼が届きました。', subjectRef: 'drawdown:1401',
+      createdAt: '2026-12-01T08:00:00', readAt: '2026-12-01T09:00:00' }
+    await renderBox({ opened })
+    expect(within(screen.getByRole('status')).getByRole('link', { name: 'ドローダウン #1401 への拠出の依頼を開く' }))
+      .toHaveAttribute('href', '/drawdowns/1401/contribution')
+  })
+
   it('offers no way out of a notice about nothing (BR-005)', async () => {
     await renderBox({ opened: noticeList().notices[1] })
     expect(within(screen.getByRole('status')).queryByRole('link')).not.toBeInTheDocument()

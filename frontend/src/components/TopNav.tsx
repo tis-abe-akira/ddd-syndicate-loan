@@ -18,6 +18,9 @@ export function TopNav() {
           <Wordmark />
         </Link>
         <nav className="nav-links" aria-label="メニュー">
+          <Link to="/contributions" className="nav-link">
+            拠出の依頼
+          </Link>
           <Link to="/approvals" className="nav-link">
             稟議
           </Link>

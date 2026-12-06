@@ -1,4 +1,5 @@
 import type { ApprovalStatus, ApprovalStep, Decision, ApprovalView } from '../api/client'
+import { answerLabel } from './contribution'
 import { formatDate, formatYen } from './format'
 
 export const STATUS_LABEL: Record<ApprovalStatus, string> = {
@@ -43,7 +44,10 @@ export function routeStepLabel(step: Pick<ApprovalStep, 'kind' | 'order' | 'posi
   }
 }
 
-const SUBJECT_TYPE_LABEL: Record<string, string> = { FACILITY_FORMATION: 'ファシリティ組成' }
+const SUBJECT_TYPE_LABEL: Record<string, string> = {
+  FACILITY_FORMATION: 'ファシリティ組成',
+  DRAWDOWN_CONTRIBUTION: 'ドローダウンへの拠出の回答',
+}
 
 /** The subject type is the business module's word; the workflow does not interpret it (NFR-010). */
 export function subjectTypeLabel(subjectType: string): string {
@@ -90,15 +94,22 @@ const VALUE_LABEL: Record<string, string> = {
   start_date: '引き出せる期間の開始',
   end_date: '引き出せる期間の終了',
   shares: '持分',
+  requested_amount: '依頼額',
+  answer: '回答',
+  contribution_amount: '拠出額',
 }
 
 /**
  * A route attribute or request condition, labelled for people. The workflow does not interpret them (NFR-010);
- * the labels cover the values the facility module sends, and any other value is shown as it is.
+ * the labels cover the values the facility and loan modules send, and any other value is shown as it is.
  */
 export function requestValueLabel(name: string, value: number | string): { label: string; text: string } {
   const label = VALUE_LABEL[name] ?? name
   if (name === 'amount' && typeof value === 'number') return { label, text: formatYen(value) }
+  if ((name === 'requested_amount' || name === 'contribution_amount') && typeof value === 'string' && /^\d+$/.test(value)) {
+    return { label, text: formatYen(Number(value)) }
+  }
+  if (name === 'answer' && typeof value === 'string') return { label, text: answerLabel(value) }
   if ((name === 'start_date' || name === 'end_date') && typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return { label, text: formatDate(value) }
   }

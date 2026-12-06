@@ -28,13 +28,14 @@ class ModularityTest {
     /**
      * loan が使ってよいモジュール。ドローダウン(UC-016)は、ファシリティのシェアパイ(facility)、操作する利用者と
      * 参加金融機関の利用者(organization)、拠出の依頼のお知らせ(notification の公開 API)、銀行営業日と共通の値
-     * (shared)を使う。新しい依存は、ここに先に足してから実装する。
+     * (shared)を使う。拠出の回答(UC-017)は、回答の稟議の申請と結果のイベント(workflow の公開 API、ADR-002)を使う。
+     * 新しい依存は、ここに先に足してから実装する。
      */
     @Test
     void loanDependsOnlyOnTheModulesItIsAllowedToUse() {
         ApplicationModule loan = modules.getModuleByName("loan").orElseThrow();
 
         assertThat(loan.getDirectDependencies(modules).uniqueModules().map(ApplicationModule::getDisplayName))
-                .isSubsetOf("facility", "organization", "notification", "shared");
+                .isSubsetOf("facility", "organization", "notification", "workflow", "shared");
     }
 }

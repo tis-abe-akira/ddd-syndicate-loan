@@ -1,6 +1,7 @@
 import { Link } from '@tanstack/react-router'
 import { ApiError, type Notice, type NoticeList } from '../api/client'
 import { approvalRequestIdOf, noticeKindLabel } from '../lib/approval'
+import { drawdownIdOf } from '../lib/contribution'
 import { formatDateTime } from '../lib/format'
 
 /**
@@ -98,6 +99,7 @@ export function NoticeBox({
 /** UC-031 step 4, A5: the kind, the message, when it arrived, and the request it is about. */
 function OpenedNotice({ notice }: { notice: Notice }) {
   const requestId = approvalRequestIdOf(notice.subjectRef)
+  const drawdownId = drawdownIdOf(notice.subjectRef)
   return (
     <div className="outline-card stack" role="status">
       <span className="caption-uppercase">{noticeKindLabel(notice.kind)}</span>
@@ -117,6 +119,14 @@ function OpenedNotice({ notice }: { notice: Notice }) {
         <div className="row">
           <Link to="/approvals/$requestId" params={{ requestId }} className="button button-primary">
             稟議 #{requestId} を開く
+          </Link>
+        </div>
+      )}
+      {drawdownId !== undefined && (
+        // UC-017 step 1 (#92): a drawdown notice opens the organization's own contribution request.
+        <div className="row">
+          <Link to="/drawdowns/$drawdownId/contribution" params={{ drawdownId }} className="button button-primary">
+            ドローダウン #{drawdownId} への拠出の依頼を開く
           </Link>
         </div>
       )}

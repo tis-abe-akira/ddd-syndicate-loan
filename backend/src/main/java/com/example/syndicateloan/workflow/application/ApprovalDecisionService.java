@@ -100,7 +100,7 @@ public class ApprovalDecisionService implements ApprovalDecisions {
         if (result.outcome() != null) {
             // UC-025 BR-008 / UC-026 BR-008: the business decides what the outcome means for it.
             events.publishEvent(new ApprovalCompleted(state.id(), state.organizationId(), state.subjectType(),
-                    state.subjectRef(), state.title(), result.outcome(), state.drafterId(),
+                    state.subjectRef(), state.title(), state.conditions(), result.outcome(), state.drafterId(),
                     result.reportRecipientIds()));
         }
         return toView(requests.find(state.id(), false).orElseThrow(), user);
