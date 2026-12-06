@@ -44,3 +44,11 @@ export const approvalViewQuery = (requestId: number, userId: number | undefined)
 /** UC-027 step 2: confirmable says whether this user has a report to confirm. */
 export const reportQuery = (requestId: number, userId: number | undefined) =>
   queryOptions({ queryKey: ['approval-request', requestId, userId, 'report'], queryFn: () => api.report(requestId), retry: false })
+
+/** UC-016 step 2 (and A2): the available amount, each participant's room, and whether a request is possible now. */
+export const drawdownRequestQuery = (facilityId: number, userId: number | undefined) =>
+  queryOptions({
+    queryKey: ['drawdown-request', facilityId, userId],
+    queryFn: () => api.drawdownRequest(facilityId),
+    retry: false,
+  })

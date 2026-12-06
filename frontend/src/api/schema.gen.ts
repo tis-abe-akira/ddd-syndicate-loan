@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/facilities/{facilityId}/drawdowns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/deals/{dealId}/facility/approval-resubmission": {
         parameters: {
             query?: never;
@@ -148,6 +164,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/facilities/{facilityId}/drawdown-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["start"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/facilities/{facilityId}/base-rate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["baseRate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dev/acting-users": {
         parameters: {
             query?: never;
@@ -219,7 +267,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["start"];
+        get: operations["start_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -372,6 +420,45 @@ export interface components {
             /** Format: date-time */
             listedAt: string;
         };
+        ContributionRequest: {
+            /** Format: int64 */
+            organizationId: number;
+            amount: number | null;
+        };
+        DrawdownRequest: {
+            amount: number | null;
+            purpose: string | null;
+            /** Format: date */
+            drawdownDate: string | null;
+            /** Format: int32 */
+            termMonths: number | null;
+            repaymentMethod: string | null;
+            annualInterestRate: number | null;
+            contributions: components["schemas"]["ContributionRequest"][] | null;
+        };
+        ContributionResponse: {
+            /** Format: int64 */
+            organizationId: number;
+            organizationName: string;
+            requestedAmount: number;
+        };
+        DrawdownResponse: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            facilityId: number;
+            status: string;
+            amount: number;
+            purpose: string;
+            /** Format: date */
+            drawdownDate: string;
+            annualInterestRate: number;
+            /** Format: int32 */
+            termMonths: number;
+            repaymentMethod: string;
+            repaymentCycle: string;
+            contributions: components["schemas"]["ContributionResponse"][];
+        };
         ApprovalStepRequest: {
             kind: string;
             /** Format: int32 */
@@ -511,6 +598,52 @@ export interface components {
             steps: components["schemas"]["ApprovalStepResponse"][];
             /** @enum {string|null} */
             blockedReason: "NOT_IN_PROGRESS" | "NOT_ASSIGNED" | "NOT_YOUR_TURN" | "ALREADY_DECIDED" | null;
+        };
+        Contribution: {
+            /** Format: int64 */
+            organizationId: number;
+            organizationName: string;
+            requestedAmount: number;
+        };
+        DrawdownRequestView: {
+            /** Format: int64 */
+            facilityId: number;
+            currency: string;
+            commitmentAmount: number;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+            availableAmount: number;
+            participants: components["schemas"]["Participant"][];
+            /** @enum {string|null} */
+            blockedReason: "FACILITY_NOT_FIXED" | "DRAWDOWN_REQUESTED" | null;
+            requestedDrawdown: components["schemas"]["RequestedDrawdown"] | null;
+        };
+        Participant: {
+            /** Format: int64 */
+            organizationId: number;
+            organizationName: string;
+            facilityShare: number;
+            loanShare: number;
+            contributionRoom: number;
+        };
+        RequestedDrawdown: {
+            /** Format: int64 */
+            id: number;
+            amount: number;
+            purpose: string;
+            /** Format: date */
+            drawdownDate: string;
+            annualInterestRate: number;
+            /** Format: int32 */
+            termMonths: number;
+            repaymentMethod: string;
+            repaymentCycle: string;
+            contributions: components["schemas"]["Contribution"][];
+        };
+        BaseRateResponse: {
+            rate: number;
         };
         ActiveUser: {
             /** Format: int64 */
@@ -778,6 +911,32 @@ export interface operations {
             };
         };
     };
+    request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                facilityId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrawdownRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DrawdownResponse"];
+                };
+            };
+        };
+    };
     resubmit: {
         parameters: {
             query?: never;
@@ -926,6 +1085,50 @@ export interface operations {
             };
         };
     };
+    start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                facilityId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DrawdownRequestView"];
+                };
+            };
+        };
+    };
+    baseRate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                facilityId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BaseRateResponse"];
+                };
+            };
+        };
+    };
     actingUsers: {
         parameters: {
             query?: never;
@@ -1012,7 +1215,7 @@ export interface operations {
             };
         };
     };
-    start: {
+    start_1: {
         parameters: {
             query?: never;
             header?: never;
