@@ -499,12 +499,15 @@ class UC017AnswerDrawdownContributionApiTest {
             requirements = {"NFR-002"})
     void an_answer_over_the_room_is_not_submitted() {
         Map<Long, List<String>> othersBefore = contributionsExcept(REQUESTED, A);
+        List<String> drawdownBefore = drawdownRow(REQUESTED);
 
         assertInvalid(submit(REQUESTED, A_USER, 1, "INCREASED", "8000001", A_ROUTE_RULE, A_MANAGER), "amount");
 
         assertNoAnswerRequest(REQUESTED, A);
         assertThat(contribution(REQUESTED, A)).containsExactly("6000000", "PENDING", null, "1", null);
+        // Failure postcondition: ドローダウンと、他の参加金融機関の回答は変わらない
         assertThat(contributionsExcept(REQUESTED, A)).isEqualTo(othersBefore);
+        assertThat(drawdownRow(REQUESTED)).isEqualTo(drawdownBefore);
     }
 
     // ---------------------------------------------------------------- A3: 回答と拠出額が合わない
