@@ -27,7 +27,7 @@ export function initialForm(view: FormationView): FormationForm {
 const NUMBER = /^-?\d+(\.\d+)?$/
 
 /** A typed amount: null when empty, a number when it reads as one, undefined when it does not. */
-function parseAmount(text: string): number | null | undefined {
+export function parseAmount(text: string): number | null | undefined {
   const trimmed = text.replaceAll(',', '').trim()
   if (trimmed === '') return null
   return NUMBER.test(trimmed) ? Number(trimmed) : undefined

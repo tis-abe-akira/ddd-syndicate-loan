@@ -26,13 +26,28 @@ export type DecisionRequest = Schemas['DecisionRequest']
 export type Decision = DecisionRequest['decision']
 export type ReportView = Schemas['ReportViewResponse']
 export type ReportConfirmation = Schemas['ReportConfirmationResponse']
+export type DrawdownRequestView = Schemas['DrawdownRequestView']
+export type DrawdownParticipant = Schemas['Participant']
+export type RequestedDrawdown = Schemas['RequestedDrawdown']
+export type DrawdownRequest = Schemas['DrawdownRequest']
+export type DrawdownResponse = Schemas['DrawdownResponse']
+export type BaseRate = Schemas['BaseRateResponse']
 
 /** A field the backend asks to correct (UC-015 A5). */
 export type FieldError = { field: string; message: string }
 
+/** UC-016 A6: a participant whose apportioned amount exceeds its contribution room, and by how much. */
+export type ContributionExcess = {
+  organizationId: number
+  requestedAmount: number
+  contributionRoom: number
+  excessAmount: number
+}
+
 /**
  * An error response from the backend, carrying its RFC 9457 problem detail.
- * type is the problem type (e.g. /problems/invalid-input), errors the fields to correct.
+ * type is the problem type (e.g. /problems/invalid-input), errors the fields to correct,
+ * excesses the participants beyond their contribution room (/problems/contribution-room-exceeded).
  */
 export class ApiError extends Error {
   constructor(
@@ -40,6 +55,7 @@ export class ApiError extends Error {
     readonly detail: string | undefined,
     readonly type: string | undefined,
     readonly errors: FieldError[] = [],
+    readonly excesses: ContributionExcess[] = [],
   ) {
     super(detail ?? `request failed with status ${status}`)
   }
@@ -60,9 +76,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   })
   if (!response.ok) {
     const problem = (await response.json().catch(() => undefined)) as
-      | { detail?: string; type?: string; errors?: FieldError[] }
+      | { detail?: string; type?: string; errors?: FieldError[]; excesses?: ContributionExcess[] }
       | undefined
-    throw new ApiError(response.status, problem?.detail, problem?.type, problem?.errors ?? [])
+    throw new ApiError(response.status, problem?.detail, problem?.type, problem?.errors ?? [], problem?.excesses ?? [])
   }
   return (await response.json()) as T
 }
@@ -97,4 +113,9 @@ export const api = {
   report: (requestId: number) => request<ReportView>(`/api/approval-requests/${requestId}/report`),
   confirmReport: (requestId: number) =>
     request<ReportConfirmation>(`/api/approval-requests/${requestId}/report/confirmation`, { method: 'POST' }),
+  // UC-016
+  drawdownRequest: (facilityId: number) => request<DrawdownRequestView>(`/api/facilities/${facilityId}/drawdown-request`),
+  baseRate: (facilityId: number) => request<BaseRate>(`/api/facilities/${facilityId}/base-rate`),
+  requestDrawdown: (facilityId: number, body: DrawdownRequest) =>
+    request<DrawdownResponse>(`/api/facilities/${facilityId}/drawdowns`, { method: 'POST', body: JSON.stringify(body) }),
 }

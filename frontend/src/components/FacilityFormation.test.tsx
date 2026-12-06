@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ApiError } from '../api/client'
 import { formationView, formedFacility } from '../test/formation'
+import { renderWithRouter } from '../test/router'
 import { FacilityFormation } from './FacilityFormation'
 
 function renderForm(props: Partial<Parameters<typeof FacilityFormation>[0]> = {}) {
@@ -84,15 +85,28 @@ describe('FacilityFormation', () => {
     expect(screen.queryByRole('button', { name: '組成を確定する' })).not.toBeInTheDocument()
   })
 
-  it('shows a fixed facility as it stands (A2)', () => {
+  it('shows a fixed facility as it stands (A2), and offers to request a drawdown from it (UC-016 step 1)', async () => {
+    const view = formationView({
+      blockedReason: 'FACILITY_LOCKED',
+      facility: { id: 1, status: 'FIXED', underApproval: false, commitmentAmount: 2_000_000_000, startDate: '2027-04-01', endDate: '2028-03-31', version: 5 },
+    })
+    await renderWithRouter(
+      <FacilityFormation view={view} submitting={false} error={null} formed={undefined} onSubmit={vi.fn()} onReload={vi.fn()} onRevise={vi.fn()} onDraft={vi.fn()} />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('ファシリティは確定しています。')
+    expect(screen.getByRole('status')).toHaveTextContent('2,000,000,000 円')
+    expect(screen.getByRole('link', { name: 'ドローダウンを依頼する' })).toHaveAttribute('href', '/facilities/1/drawdown')
+  })
+
+  it('does not offer a drawdown from a facility under approval (UC-016 precondition)', () => {
     renderForm({
       view: formationView({
         blockedReason: 'FACILITY_LOCKED',
-        facility: { id: 1, status: 'FIXED', underApproval: false, commitmentAmount: 2_000_000_000, startDate: '2027-04-01', endDate: '2028-03-31', version: 5 },
+        facility: { id: 1, status: 'DRAFT', underApproval: true, commitmentAmount: 2_000_000_000, startDate: '2027-04-01', endDate: '2028-03-31', version: 5 },
       }),
     })
-    expect(screen.getByRole('status')).toHaveTextContent('ファシリティは確定しています。')
-    expect(screen.getByRole('status')).toHaveTextContent('2,000,000,000 円')
+    expect(screen.getByRole('status')).toHaveTextContent('ファシリティは組成の稟議にかかっています。')
+    expect(screen.queryByRole('link', { name: 'ドローダウンを依頼する' })).not.toBeInTheDocument()
   })
 
   it('shows the registered share pie and lets the user revise it (step 6)', async () => {
