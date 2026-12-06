@@ -117,7 +117,7 @@ class UC016RequestDrawdownApiTest {
     // ---------------------------------------------------------------- Main success scenario
 
     @Test
-    @UseCase(id = "UC-016", businessRules = {"BR-001", "BR-002"})
+    @UseCase(id = "UC-016", scenario = "Main Success Scenario", businessRules = {"BR-001", "BR-002"})
     void shows_the_available_amount_and_each_participants_room_when_the_request_starts() {
         MvcTestResult result = start(F_LOANED, LEAD_USER);
 
@@ -143,7 +143,7 @@ class UC016RequestDrawdownApiTest {
     }
 
     @Test
-    @UseCase(id = "UC-016", businessRules = {"BR-001", "BR-002"})
+    @UseCase(id = "UC-016", scenario = "Main Success Scenario", businessRules = {"BR-001", "BR-002"})
     void shows_the_commitment_as_available_and_the_shares_as_rooms_when_there_is_no_loan_yet() {
         MvcTestResult result = start(F_FIRST, LEAD_USER);
 
@@ -156,7 +156,7 @@ class UC016RequestDrawdownApiTest {
     }
 
     @Test
-    @UseCase(id = "UC-016", businessRules = {"BR-005", "BR-006", "BR-008"}, requirements = {"NFR-001", "FR-013"})
+    @UseCase(id = "UC-016", scenario = "Main Success Scenario", businessRules = {"BR-005", "BR-006", "BR-008"}, requirements = {"NFR-001"})
     void records_the_requested_drawdown_with_contributions_apportioned_by_the_facility_share_pie() {
         MvcTestResult result = request(F_FIRST, LEAD_USER, fields("10000000", "2026-12-14"));
 
@@ -188,7 +188,7 @@ class UC016RequestDrawdownApiTest {
     }
 
     @Test
-    @UseCase(id = "UC-016")
+    @UseCase(id = "UC-016", scenario = "Main Success Scenario", businessRules = {"BR-010"})
     void delivers_the_contribution_request_to_each_participating_institution() {
         long id = id(requested(F_FIRST, fields("10000000", "2026-12-14")));
 
@@ -196,6 +196,19 @@ class UC016RequestDrawdownApiTest {
         List<Long> organizations = noticedOrganizations(id);
         assertThat(organizations).contains(A, B);
         assertThat(organizations).doesNotContain(OTHER_BANK, C);
+        // BR-010: 依頼した側のリード銀行には届けない(リード銀行も 2,000,000 円の拠出を頼まれている)
+        assertThat(organizations).doesNotContain(LEAD);
+    }
+
+    @Test
+    @UseCase(id = "UC-016", scenario = "Main Success Scenario", businessRules = {"BR-005", "BR-010"}, requirements = {"NFR-001"})
+    void does_not_notify_a_participant_asked_for_zero_yen_but_records_its_request() {
+        // 1円を A 5 : B 3 : リード銀行 2 で按分すると、小数部の大きい A が1円、B とリード銀行は0円(BR-005)
+        long id = id(requested(F_FIRST, fields("1", "2026-12-14")));
+
+        assertThat(contributions(id)).containsExactlyInAnyOrderEntriesOf(Map.of(A, 1L, B, 0L, LEAD, 0L));
+        // BR-010: 0円の B には届けない。届くのは A だけ
+        assertThat(noticedOrganizations(id)).isNotEmpty().containsOnly(A);
     }
 
     // ---------------------------------------------------------------- BR-003: 引き出す額
@@ -409,7 +422,7 @@ class UC016RequestDrawdownApiTest {
     }
 
     @Test
-    @UseCase(id = "UC-016")
+    @UseCase(id = "UC-016", scenario = "A5: 入力の値が範囲の外")
     void accepts_a_purpose_of_five_hundred_characters() {
         Map<String, String> fields = fields("10000000", "2026-12-14");
         fields.put("purpose", quoted("あ".repeat(500)));
@@ -656,7 +669,7 @@ class UC016RequestDrawdownApiTest {
     // ---------------------------------------------------------------- A1 / BR-009: 基準金利
 
     @Test
-    @UseCase(id = "UC-016", requirements = {"FR-032", "C-011"})
+    @UseCase(id = "UC-016", scenario = "Main Success Scenario", businessRules = {"BR-009"}, requirements = {"C-011"})
     void shows_the_base_rate_from_the_rate_index_service() {
         MvcTestResult result = baseRate(F_FIRST, LEAD_USER);
 

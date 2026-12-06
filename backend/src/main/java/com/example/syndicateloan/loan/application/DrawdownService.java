@@ -167,12 +167,10 @@ public class DrawdownService {
                 terms.repaymentCycle().name(), contributions);
     }
 
-    /**
-     * UC-016 step 10: 参加金融機関に拠出の依頼を届ける。リード銀行自身と、依頼額が0円の参加金融機関に届けるかは
-     * 仕様が決めていないので、届けない(報告の未決事項)。
-     */
+    /** UC-016 step 10: 参加金融機関に拠出の依頼を届ける。 */
     private void notifyParticipants(FacilityForDrawdown facility, Drawdown drawdown) {
         drawdown.contributions().shares().forEach((organizationId, amount) -> {
+            // UC-016 BR-010: Not to the lead bank, nor to a participant asked for 0 yen.
             if (organizationId == facility.leadOrganizationId() || amount.signum() == 0) {
                 return;
             }
