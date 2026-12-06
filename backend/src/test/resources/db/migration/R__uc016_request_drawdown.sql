@@ -10,7 +10,10 @@ values (4001, 'UC016 リード銀行', 'FINANCIAL_INSTITUTION', timestamp '2026-
        (4003, 'UC016 参加行B', 'FINANCIAL_INSTITUTION', timestamp '2026-01-04 09:00:00'),
        (4004, 'UC016 参加行C', 'FINANCIAL_INSTITUTION', timestamp '2026-01-07 09:00:00'),
        (4005, 'UC016 他行', 'FINANCIAL_INSTITUTION', timestamp '2026-01-05 09:00:00'),
-       (4006, 'UC016 借り手', 'BORROWER', timestamp '2026-01-05 09:00:00');
+       (4006, 'UC016 借り手', 'BORROWER', timestamp '2026-01-05 09:00:00'),
+       -- D と E は登録の日時まで同じ(UC-016 BR-005 の端数の、識別子の順の決め手)
+       (4007, 'UC016 参加行D', 'FINANCIAL_INSTITUTION', timestamp '2026-01-08 09:00:00'),
+       (4008, 'UC016 参加行E', 'FINANCIAL_INSTITUTION', timestamp '2026-01-08 09:00:00');
 
 -- 利用者: リード銀行の業務ユーザーと組織管理者(業務ユーザーではない)、他行の業務ユーザー、
 -- 参加行 A の利用者2人と無効な利用者、参加行 B・C の利用者
@@ -43,7 +46,8 @@ values (4201, 4006, 4001, '初めてのドローダウン', 100000000, 'JPY', 60
        (4204, 4006, 4001, '依頼中のドローダウンあり', 100000000, 'JPY', 60, 'EQUAL_INSTALLMENT', 'FORMED', 4101, timestamp '2026-02-01 10:00:00'),
        (4205, 4006, 4001, '組成中', 100000000, 'JPY', 60, 'EQUAL_INSTALLMENT', 'PREPARING', 4101, timestamp '2026-02-01 10:00:00'),
        (4206, 4006, 4001, '引き出せる期間が短い', 20000000, 'JPY', 60, 'EQUAL_INSTALLMENT', 'FORMED', 4101, timestamp '2026-02-01 10:00:00'),
-       (4207, 4006, 4005, '他行がリード銀行', 100000000, 'JPY', 60, 'EQUAL_INSTALLMENT', 'FORMED', 4103, timestamp '2026-02-01 10:00:00');
+       (4207, 4006, 4005, '他行がリード銀行', 100000000, 'JPY', 60, 'EQUAL_INSTALLMENT', 'FORMED', 4103, timestamp '2026-02-01 10:00:00'),
+       (4208, 4006, 4001, '登録の日時が同じ参加行', 20000000, 'JPY', 60, 'EQUAL_INSTALLMENT', 'FORMED', 4101, timestamp '2026-02-01 10:00:00');
 
 -- ファシリティ
 -- 4301: FIXED、ローンなし。A 5千万 / B 3千万 / リード 2千万(合計1億)。引き出せる期間 2026-11-02〜2027-03-31
@@ -53,6 +57,7 @@ values (4201, 4006, 4001, '初めてのドローダウン', 100000000, 'JPY', 60
 -- 4305: 組成中(DRAFT)
 -- 4306: FIXED、引き出せる期間 2026-12-07(月)〜2026-12-25(金)。A・B 1千万ずつ
 -- 4307: FIXED、リード銀行は他行
+-- 4308: FIXED、ローンなし。D・E 1千万ずつ(持分も登録の日時も同じ)
 insert into facility.facility (id, deal_id, commitment_amount, currency, start_date, end_date, status,
                                approval_request_id, version)
 values (4301, 4201, 100000000, 'JPY', date '2026-11-02', date '2027-03-31', 'FIXED', null, 4),
@@ -61,7 +66,8 @@ values (4301, 4201, 100000000, 'JPY', date '2026-11-02', date '2027-03-31', 'FIX
        (4304, 4204, 100000000, 'JPY', date '2026-11-02', date '2027-03-31', 'FIXED', null, 4),
        (4305, 4205, 100000000, 'JPY', date '2026-11-02', date '2027-03-31', 'DRAFT', null, 1),
        (4306, 4206, 20000000, 'JPY', date '2026-12-07', date '2026-12-25', 'FIXED', null, 4),
-       (4307, 4207, 100000000, 'JPY', date '2026-11-02', date '2027-03-31', 'FIXED', null, 4);
+       (4307, 4207, 100000000, 'JPY', date '2026-11-02', date '2027-03-31', 'FIXED', null, 4),
+       (4308, 4208, 20000000, 'JPY', date '2026-11-02', date '2027-03-31', 'FIXED', null, 4);
 insert into facility.facility_share (facility_id, organization_id, amount)
 values (4301, 4002, 50000000),
        (4301, 4003, 30000000),
@@ -77,7 +83,9 @@ values (4301, 4002, 50000000),
        (4305, 4002, 100000000),
        (4306, 4002, 10000000),
        (4306, 4003, 10000000),
-       (4307, 4002, 100000000);
+       (4307, 4002, 100000000),
+       (4308, 4008, 10000000),
+       (4308, 4007, 10000000);
 
 -- ローン: 4303 は実行済みのドローダウンが2回(5千万、3千万)あり、元本の残高は8千万
 insert into loan.loan (id, facility_id, status, version)
