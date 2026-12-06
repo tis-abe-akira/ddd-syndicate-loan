@@ -15,7 +15,13 @@ import org.springframework.web.client.RestClientException;
  * 呼ぶ(ADR-005)。契約(OpenAPI)はまだ無く、形はモックに合わせてこちらで決めた。
  *
  * <p>{@code GET {base-url}/base-rate} → 200 {@code {"rate": 年利(%)}}。
+ *
+ * <p>一時的な失敗(応答が時間内に来ない、接続できない、5xx)はリトライする(ADR-004)。{@code @Retryable} はクラスに
+ * 付ける。メソッドに付けると、インターフェースのプロキシ(JDK のプロキシ)ではリトライの指定が見つからない。
  */
+@Retryable(includes = RateIndexRestClient.TransientFailure.class,
+        maxRetriesString = "${syndicate-loan.rate-index.max-retries}",
+        delayString = "${syndicate-loan.rate-index.retry-delay}")
 public class RateIndexRestClient implements RateIndexClient {
 
     private final RestClient restClient;
@@ -25,13 +31,9 @@ public class RateIndexRestClient implements RateIndexClient {
     }
 
     /**
-     * UC-016 step 5: 基準金利を得る。一時的な失敗(応答が時間内に来ない、接続できない、5xx)はリトライし
-     * (ADR-004)、それでも得られなければ A1。
+     * UC-016 step 5: 基準金利を得る。一時的な失敗はリトライし(ADR-004)、それでも得られなければ A1。
      */
     @Override
-    @Retryable(includes = TransientFailure.class,
-            maxRetriesString = "${syndicate-loan.rate-index.max-retries}",
-            delayString = "${syndicate-loan.rate-index.retry-delay}")
     public BaseRate baseRate() {
         BaseRateResponse response;
         try {
