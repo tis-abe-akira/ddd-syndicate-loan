@@ -52,3 +52,15 @@ export const drawdownRequestQuery = (facilityId: number, userId: number | undefi
     queryFn: () => api.drawdownRequest(facilityId),
     retry: false,
   })
+
+/** UC-017 step 1 (#92): the contribution requests sent to the acting user's organization. */
+export const contributionRequestsQuery = (userId: number | undefined) =>
+  queryOptions({ queryKey: ['contribution-requests', userId], queryFn: api.contributionRequests, retry: false })
+
+/** UC-017 step 2 (and A1): the drawdown, the amount requested of the user's organization, its room. */
+export const contributionRequestQuery = (drawdownId: number, userId: number | undefined) =>
+  queryOptions({
+    queryKey: ['contribution-request', drawdownId, userId],
+    queryFn: () => api.contributionRequest(drawdownId),
+    retry: false,
+  })

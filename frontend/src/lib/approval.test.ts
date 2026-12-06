@@ -1,4 +1,4 @@
-import { approvalRequestIdOf, requestValueLabel, routeStepLabel } from './approval'
+import { approvalRequestIdOf, requestValueLabel, routeStepLabel, subjectTypeLabel } from './approval'
 import { formatDateTime } from './format'
 
 describe('approval labels', () => {
@@ -26,6 +26,13 @@ describe('requestValueLabel', () => {
       label: '持分',
       text: '組織 1001: 300,000,000 円 / 組織 1002: 1,000,000,000 円',
     })
+  })
+
+  it('labels the values the loan module sends for a contribution answer (UC-017 BR-004)', () => {
+    expect(requestValueLabel('requested_amount', '6000000')).toEqual({ label: '依頼額', text: '6,000,000 円' })
+    expect(requestValueLabel('answer', 'INCREASED')).toEqual({ label: '回答', text: '増額' })
+    expect(requestValueLabel('contribution_amount', '7000000')).toEqual({ label: '拠出額', text: '7,000,000 円' })
+    expect(subjectTypeLabel('DRAWDOWN_CONTRIBUTION')).toBe('ドローダウンへの拠出の回答')
   })
 
   it('shows any other value as it is', () => {
