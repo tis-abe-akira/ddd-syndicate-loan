@@ -55,8 +55,8 @@
 ### 次にやること(候補)
 
 1. 稟議の画面(`/approvals`、`/notices`)はできた。再申請・再起案(UC-028/029)は `**Layers:** Service` で、業務が呼ぶので画面を持たない。
-2. CI を有効にする: `.github/workflows-pending/ci.yml` を `.github/workflows/ci.yml` に移す(Claude の GitHub App はワークフローを書けないので、人が移す)。稟議の画面の E2E は UC-025〜027・030・031 がそろった(`cd frontend && npm run e2e`、Docker と JDK 25 が要る)。
-3. UC-016 ドローダウンを依頼する: バックエンド(API の層まで)はできた。画面と E2E を作ってから Tested にする。その後 UC-017〜019。
+2. CI(`.github/workflows/ci.yml`)はバックエンド・フロントエンド・E2E を走らせる。E2E は `cd frontend && npm run e2e`(Docker と JDK 25 が要る)。
+3. UC-016 ドローダウンを依頼する: 画面と E2E までできた(確定したファシリティの画面から入る)。[要確認] #87(A7 のやめる操作)と #88(A6 の途中で額を変えたとき)が決まったら、仕様に反映して Tested にする。その後 UC-017〜019。
 
 ### 進め方の覚え書き
 

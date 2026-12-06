@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import type { BlockedReason, FacilitySummary } from '../api/client'
 import { formatDate, formatYen } from '../lib/format'
 
@@ -29,6 +30,14 @@ export function BlockedNotice({ reason, facility }: { reason: BlockedReason; fac
           <span className="numeric">{formatYen(facility.commitmentAmount)}</span> ・ 引き出せる期間{' '}
           {formatDate(facility.startDate)} 〜 {formatDate(facility.endDate)}
         </p>
+      )}
+      {facility?.status === 'FIXED' && (
+        // UC-016 step 1: a fixed facility can be drawn from.
+        <div className="row">
+          <Link to="/facilities/$facilityId/drawdown" params={{ facilityId: facility.id }} className="button button-primary">
+            ドローダウンを依頼する
+          </Link>
+        </div>
       )}
     </div>
   )

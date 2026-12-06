@@ -87,6 +87,8 @@ class UC016RequestDrawdownApiTest {
     private static final long B = 4003; // 登録 2026-01-04(いちばん古い)
     private static final long C = 4004; // 登録 2026-01-07
     private static final long OTHER_BANK = 4005;
+    private static final long D = 4007; // 登録 2026-01-08 09:00(E と同じ)
+    private static final long E = 4008; // 登録 2026-01-08 09:00(D と同じ)
     private static final long LEAD_USER = 4101;
     private static final long LEAD_ADMIN = 4102; // 業務ユーザーではない
     private static final long OTHER_BANK_USER = 4103;
@@ -97,6 +99,7 @@ class UC016RequestDrawdownApiTest {
     private static final long F_DRAFT = 4305; // 組成中
     private static final long F_PERIOD = 4306; // 引き出せる期間 2026-12-07〜2026-12-25
     private static final long F_OTHER = 4307; // リード銀行は他行
+    private static final long F_SAME_TIME = 4308; // ローンなし。D・E 1千万ずつ、登録の日時も同じ
     private static final long REQUESTED_DRAWDOWN = 4401;
     private static final String TODAY = "2026-12-01";
 
@@ -482,6 +485,16 @@ class UC016RequestDrawdownApiTest {
         // 登録の古い順は B → A → C
         assertThat(contributions(id)).containsExactlyInAnyOrderEntriesOf(Map.of(B, 34L, A, 34L, C, 33L));
         assertAddsUpTo(id, 101L);
+    }
+
+    @Test
+    @UseCase(id = "UC-016", businessRules = {"BR-005"}, requirements = {"NFR-001"})
+    void gives_the_yen_left_over_by_identifier_when_registered_at_the_same_time() {
+        long id = id(requested(F_SAME_TIME, fields("3", "2026-12-14")));
+
+        // 正確な値はどちらも 1.5。小数部も持分も登録の日時も同じなので、識別子の小さい D へ
+        assertThat(contributions(id)).containsExactlyInAnyOrderEntriesOf(Map.of(D, 2L, E, 1L));
+        assertAddsUpTo(id, 3L);
     }
 
     // ---------------------------------------------------------------- BR-006 / A6: 拠出の余地
