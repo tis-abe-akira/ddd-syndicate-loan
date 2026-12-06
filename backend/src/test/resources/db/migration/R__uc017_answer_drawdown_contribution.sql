@@ -127,3 +127,117 @@ values (17401, 17002, 6000000, 'PENDING', null, 1, null),
        (17404, 17003, 2000000, 'PENDING', null, 1, null),
        (17405, 17002, 2000000, 'PENDING', null, 1, 17481),
        (17405, 17003, 2000000, 'PENDING', null, 1, null);
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- E2E(frontend/e2e/UC-017-ドローダウンへの拠出を回答する.spec.ts)のテストデータ。API テストは使わない。
+-- E2E の業務の「今日」は実際の日付(日本時間)なので、実行日には遠い先の 2040 年の銀行営業日を使い、引き出せる期間を
+-- 2040-12-28 までにする。テストごとに、融資案件・ファシリティ・ドローダウンを一つずつ持つ。実行日はテストごとに変え、
+-- お知らせを実行日で見分ける。お知らせは入れない(UC-016 の API テストが、ドローダウンについてのお知らせを数えるため)。
+
+insert into organization.organization (id, name, kind, created_at)
+values (17501, 'UC017 E2E リード銀行', 'FINANCIAL_INSTITUTION', timestamp '2026-01-05 09:00:00'),
+       (17502, 'UC017 E2E 参加行A', 'FINANCIAL_INSTITUTION', timestamp '2026-01-05 09:00:00'),
+       (17503, 'UC017 E2E 参加行B', 'FINANCIAL_INSTITUTION', timestamp '2026-01-05 09:00:00'),
+       (17504, 'UC017 E2E 借り手', 'BORROWER', timestamp '2026-01-05 09:00:00');
+
+insert into organization.position (id, organization_id, name, rank)
+values (17551, 17502, '課長', 2),
+       (17552, 17501, '課長', 2);
+
+insert into organization.app_user (id, organization_id, name, email, position_id, active)
+values (17601, 17501, 'E2E リード担当', 'lead.user@uc017-e2e.example.com', null, true),
+       (17602, 17501, 'E2E リード課長', 'lead.manager@uc017-e2e.example.com', 17552, true),
+       (17611, 17502, 'E2E 参加行A担当', 'a.user@uc017-e2e.example.com', null, true),
+       (17612, 17502, 'E2E 参加行A課長', 'a.manager@uc017-e2e.example.com', 17551, true),
+       (17621, 17503, 'E2E 参加行B担当', 'b.user@uc017-e2e.example.com', null, true);
+insert into organization.user_role (user_id, role)
+values (17601, 'BUSINESS_USER'),
+       (17602, 'BUSINESS_USER'),
+       (17611, 'BUSINESS_USER'),
+       (17612, 'BUSINESS_USER'),
+       (17621, 'BUSINESS_USER');
+
+insert into workflow.route_rule (id, organization_id, subject_type, name, priority)
+values (17561, 17502, 'DRAWDOWN_CONTRIBUTION', 'UC017 E2E 拠出の回答', 10),
+       (17562, 17501, 'DRAWDOWN_CONTRIBUTION', 'UC017 E2E 拠出の回答', 10);
+insert into workflow.route_rule_condition (id, route_rule_id, attribute_name, min_value, max_value)
+values (17563, 17561, 'amount', 0, null),
+       (17564, 17562, 'amount', 0, null);
+insert into workflow.route_rule_step (id, route_rule_id, kind, step_order, position_id, default_user_id)
+values (17565, 17561, 'MAIN', 1, 17551, 17612),
+       (17566, 17562, 'MAIN', 1, 17552, 17602);
+
+insert into syndicate.deal (id, borrower_organization_id, lead_organization_id, purpose, requested_amount,
+                            currency, requested_term_months, requested_repayment_method, status, applied_by,
+                            applied_at)
+values (17701, 17504, 17501, 'E2E 本シナリオ', 100000000, 'JPY', 60, 'EQUAL_INSTALLMENT', 'FORMED', 17601, timestamp '2026-02-01 10:00:00'),
+       (17702, 17504, 17501, 'E2E A2', 20000000, 'JPY', 60, 'EQUAL_INSTALLMENT', 'FORMED', 17601, timestamp '2026-02-01 10:00:00'),
+       (17703, 17504, 17501, 'E2E A3', 20000000, 'JPY', 60, 'EQUAL_INSTALLMENT', 'FORMED', 17601, timestamp '2026-02-01 10:00:00'),
+       (17704, 17504, 17501, 'E2E A4', 20000000, 'JPY', 60, 'EQUAL_INSTALLMENT', 'FORMED', 17601, timestamp '2026-02-01 10:00:00'),
+       (17705, 17504, 17501, 'E2E A1', 20000000, 'JPY', 60, 'EQUAL_INSTALLMENT', 'FORMED', 17601, timestamp '2026-02-01 10:00:00'),
+       (17706, 17504, 17501, 'E2E リード銀行の回答', 100000000, 'JPY', 60, 'EQUAL_INSTALLMENT', 'FORMED', 17601, timestamp '2026-02-01 10:00:00'),
+       (17707, 17504, 17501, 'E2E お知らせから', 100000000, 'JPY', 60, 'EQUAL_INSTALLMENT', 'FORMED', 17601, timestamp '2026-02-01 10:00:00');
+
+-- ファシリティ(すべて FIXED)
+-- 17801 本シナリオ、17806 リード銀行の回答、17807 お知らせから: A 5千万 / B 3千万 / リード 2千万、ローンなし
+-- 17802 A2: A・B 1千万ずつ、ローン A 800万(A の拠出の余地 200万)
+-- 17803 A3、17804 A4、17805 A1: A・B 1千万ずつ、ローンなし
+insert into facility.facility (id, deal_id, commitment_amount, currency, start_date, end_date, status,
+                               approval_request_id, version)
+values (17801, 17701, 100000000, 'JPY', date '2026-11-02', date '2040-12-28', 'FIXED', null, 4),
+       (17802, 17702, 20000000, 'JPY', date '2026-11-02', date '2040-12-28', 'FIXED', null, 4),
+       (17803, 17703, 20000000, 'JPY', date '2026-11-02', date '2040-12-28', 'FIXED', null, 4),
+       (17804, 17704, 20000000, 'JPY', date '2026-11-02', date '2040-12-28', 'FIXED', null, 4),
+       (17805, 17705, 20000000, 'JPY', date '2026-11-02', date '2040-12-28', 'FIXED', null, 4),
+       (17806, 17706, 100000000, 'JPY', date '2026-11-02', date '2040-12-28', 'FIXED', null, 4),
+       (17807, 17707, 100000000, 'JPY', date '2026-11-02', date '2040-12-28', 'FIXED', null, 4);
+insert into facility.facility_share (facility_id, organization_id, amount)
+values (17801, 17502, 50000000),
+       (17801, 17503, 30000000),
+       (17801, 17501, 20000000),
+       (17802, 17502, 10000000),
+       (17802, 17503, 10000000),
+       (17803, 17502, 10000000),
+       (17803, 17503, 10000000),
+       (17804, 17502, 10000000),
+       (17804, 17503, 10000000),
+       (17805, 17502, 10000000),
+       (17805, 17503, 10000000),
+       (17806, 17502, 50000000),
+       (17806, 17503, 30000000),
+       (17806, 17501, 20000000),
+       (17807, 17502, 50000000),
+       (17807, 17503, 30000000),
+       (17807, 17501, 20000000);
+
+insert into loan.loan (id, facility_id, status, version)
+values (17852, 17802, 'ACTIVE', 1);
+insert into loan.loan_share (loan_id, organization_id, amount)
+values (17852, 17502, 8000000),
+       (17852, 17503, 2000000);
+
+-- ドローダウン(17905 だけ取消し済み、ほかは依頼中)。17807 には、テストの中でリード銀行が依頼する
+insert into loan.drawdown (id, facility_id, amount, purpose, annual_interest_rate, drawdown_date, term_months,
+                           repayment_cycle, repayment_method, status, executed_at, version)
+values (17901, 17801, 10000000, 'E2E 設備資金', 1.250000, date '2040-06-04', 36, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 0),
+       (17902, 17802, 2000000, 'E2E 運転資金', 1.000000, date '2040-06-05', 12, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 0),
+       (17903, 17803, 6000000, 'E2E 運転資金', 1.000000, date '2040-06-06', 12, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 0),
+       (17904, 17804, 6000000, 'E2E 運転資金', 1.000000, date '2040-06-07', 12, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 0),
+       (17905, 17805, 6000000, 'E2E 運転資金', 1.000000, date '2040-06-08', 12, 'MONTHLY', 'BULLET_PAYMENT', 'CANCELLED', null, 1),
+       (17906, 17806, 10000000, 'E2E 設備資金', 1.250000, date '2040-06-11', 36, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 0);
+insert into loan.drawdown_contribution (drawdown_id, organization_id, requested_amount, answer, answered_amount,
+                                        request_revision, approval_request_id)
+values (17901, 17502, 5000000, 'PENDING', null, 1, null),
+       (17901, 17503, 3000000, 'PENDING', null, 1, null),
+       (17901, 17501, 2000000, 'PENDING', null, 1, null),
+       (17902, 17502, 1000000, 'PENDING', null, 1, null),
+       (17902, 17503, 1000000, 'PENDING', null, 1, null),
+       (17903, 17502, 3000000, 'PENDING', null, 1, null),
+       (17903, 17503, 3000000, 'PENDING', null, 1, null),
+       (17904, 17502, 3000000, 'PENDING', null, 1, null),
+       (17904, 17503, 3000000, 'PENDING', null, 1, null),
+       (17905, 17502, 3000000, 'PENDING', null, 1, null),
+       (17905, 17503, 3000000, 'PENDING', null, 1, null),
+       (17906, 17502, 5000000, 'PENDING', null, 1, null),
+       (17906, 17503, 3000000, 'PENDING', null, 1, null),
+       (17906, 17501, 2000000, 'PENDING', null, 1, null);
