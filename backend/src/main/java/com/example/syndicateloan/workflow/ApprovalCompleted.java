@@ -1,6 +1,7 @@
 package com.example.syndicateloan.workflow;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 公開イベント: 稟議が最終決裁で承認されたか、差し戻されたか、否決された(UC-025 BR-008、UC-026 BR-008)。
@@ -11,6 +12,8 @@ import java.util.List;
  * @param subjectType        稟議の種類
  * @param subjectRef         稟議の対象
  * @param title              件名
+ * @param conditions         稟議の条件。業務が申請のときに渡した値のまま(UC-024 BR-007)。承認されたのが
+ *                           どの条件かを、業務が確かめるのに使う
  * @param outcome            結果
  * @param drafterId          起案者
  * @param reportRecipientIds 報告先(承認のときだけ)
@@ -21,11 +24,13 @@ public record ApprovalCompleted(
         String subjectType,
         String subjectRef,
         String title,
+        Map<String, String> conditions,
         ApprovalOutcome outcome,
         long drafterId,
         List<Long> reportRecipientIds) {
 
     public ApprovalCompleted {
+        conditions = Map.copyOf(conditions);
         reportRecipientIds = List.copyOf(reportRecipientIds);
     }
 }
