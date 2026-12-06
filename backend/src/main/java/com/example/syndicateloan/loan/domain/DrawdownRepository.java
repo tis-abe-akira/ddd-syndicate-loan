@@ -1,5 +1,6 @@
 package com.example.syndicateloan.loan.domain;
 
+import java.util.List;
 import java.util.Optional;
 
 /** ドローダウンとその拠出のポート。 */
@@ -15,4 +16,19 @@ public interface DrawdownRepository {
      *                                                                   ドローダウンを先に記録したとき
      */
     Drawdown insert(Drawdown drawdown);
+
+    /** UC-017 step 1: 参加金融機関に届いた、ドローダウンへの拠出の依頼。新しいドローダウンから。 */
+    List<ContributionRequest> findContributionRequests(long organizationId);
+
+    /** UC-017 step 2: ドローダウンへの、参加金融機関への拠出の依頼。ドローダウンがないか、依頼がなければ空。 */
+    Optional<ContributionRequest> findContributionRequest(long drawdownId, long organizationId);
+
+    /**
+     * UC-017 step 5、BR-003: {@link #findContributionRequest} と同じ。トランザクションが終わるまで、ドローダウンの状態と
+     * その拠出を、ほかの操作に変えさせない。
+     */
+    Optional<ContributionRequest> lockContributionRequest(long drawdownId, long organizationId);
+
+    /** UC-017: 拠出の回答、確定した拠出額、回答の稟議を書き換える。依頼額と版は変えない。 */
+    void updateContribution(DrawdownContribution contribution);
 }
