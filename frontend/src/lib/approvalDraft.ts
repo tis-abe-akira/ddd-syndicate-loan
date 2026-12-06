@@ -1,6 +1,12 @@
 import type { FormationApprovalProposal, FormationApprovalRequest, ProposedApprovalStep } from '../api/client'
 
 /**
+ * UC-024 step 4: the proposed route, as every business module returns it with the rest of its proposal
+ * (the formation request of UC-015, the contribution answer of UC-017).
+ */
+export type RouteProposal = { title: string; steps: ProposedApprovalStep[] }
+
+/**
  * What the drafter decides in UC-024 step 5: the title, the body and who takes each step.
  * A removed consultee or report step is dropped; main-track steps cannot be removed (BR-003).
  */
@@ -10,7 +16,10 @@ export type ApprovalDraftForm = {
   steps: { step: ProposedApprovalStep; userId: number | null; removed: boolean }[]
 }
 
-export function initialDraft(proposal: FormationApprovalProposal): ApprovalDraftForm {
+/** UC-024 step 6: the drafted route, as every business module sends it with the rest of its request. */
+export type DraftedRoute = Pick<FormationApprovalRequest, 'title' | 'body' | 'steps'>
+
+export function initialDraft(proposal: RouteProposal): ApprovalDraftForm {
   return {
     title: proposal.title,
     body: '',
@@ -23,14 +32,20 @@ export function keptSteps(form: ApprovalDraftForm) {
   return form.steps.filter((s) => !s.removed)
 }
 
+export function draftedRoute(form: ApprovalDraftForm): DraftedRoute {
+  return {
+    title: form.title,
+    body: form.body === '' ? null : form.body,
+    steps: keptSteps(form).map((s) => ({ kind: s.step.kind, order: s.step.order, userId: s.userId })),
+  }
+}
+
 export function toApprovalRequest(proposal: FormationApprovalProposal, form: ApprovalDraftForm): FormationApprovalRequest {
   return {
     facilityVersion: proposal.facilityVersion,
     routeRuleId: proposal.routeRuleId,
     routeRuleVersion: proposal.routeRuleVersion,
-    title: form.title,
-    body: form.body === '' ? null : form.body,
-    steps: keptSteps(form).map((s) => ({ kind: s.step.kind, order: s.step.order, userId: s.userId })),
+    ...draftedRoute(form),
   }
 }
 
