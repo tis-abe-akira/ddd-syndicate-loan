@@ -115,6 +115,25 @@ class SharePieTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    @UseCase(id = "UC-018", businessRules = {"BR-004"}, requirements = {"NFR-001"})
+    void EX_07_adds_a_drawdown_to_the_loan_share_by_share() {
+        SharePie loan = pie(25_000_000, 15_000_000, 10_000_000);
+
+        SharePie drawn = loan.plus(pie(24_000_000, 0, 6_000_000));
+
+        assertThat(amounts(drawn)).containsExactly(49_000_000L, 15_000_000L, 16_000_000L);
+        assertThat(drawn.total()).isEqualByComparingTo("80000000");
+    }
+
+    @Test
+    @UseCase(id = "UC-018", businessRules = {"BR-003", "BR-004"})
+    void plus_on_an_empty_pie_gives_the_contributions() {
+        SharePie drawn = new SharePie(Map.of()).plus(pie(5_000_000, 3_000_000, 2_000_000));
+
+        assertThat(amounts(drawn)).containsExactly(5_000_000L, 3_000_000L, 2_000_000L);
+    }
+
     private static SharePie pie(long a, long b, long c) {
         Map<Long, BigDecimal> shares = new LinkedHashMap<>();
         shares.put(A, yen(a));
