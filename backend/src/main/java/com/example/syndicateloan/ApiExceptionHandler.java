@@ -1,6 +1,7 @@
 package com.example.syndicateloan;
 
 import com.example.syndicateloan.loan.ContributionRoomExceededException;
+import com.example.syndicateloan.loan.DrawdownNotExecutableException;
 import com.example.syndicateloan.organization.UnauthenticatedException;
 import com.example.syndicateloan.shared.BusinessRuleException;
 import com.example.syndicateloan.shared.ConcurrentChangeException;
@@ -75,6 +76,20 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail contributionRoomExceeded(ContributionRoomExceededException e) {
         ProblemDetail problem = problem(HttpStatus.CONFLICT, "contribution-room-exceeded", e.getMessage());
         problem.setProperty("excesses", e.excesses());
+        return problem;
+    }
+
+    /**
+     * UC-018 A1・A2・A4・A5: 業務ルールの違反(business-rule)に、理由(reason)と、画面が示す値(回答が確定していない
+     * 参加金融機関、合計と引き出す額の差、実行日)を添える。
+     */
+    @ExceptionHandler(DrawdownNotExecutableException.class)
+    ProblemDetail drawdownNotExecutable(DrawdownNotExecutableException e) {
+        ProblemDetail problem = businessRule(e);
+        problem.setProperty("reason", e.reason());
+        problem.setProperty("drawdownDate", e.drawdownDate());
+        problem.setProperty("unconfirmedParticipants", e.unconfirmedParticipants());
+        problem.setProperty("difference", e.difference());
         return problem;
     }
 

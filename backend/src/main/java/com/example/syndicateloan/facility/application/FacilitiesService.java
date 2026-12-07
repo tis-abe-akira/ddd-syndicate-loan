@@ -29,6 +29,7 @@ public class FacilitiesService implements Facilities {
                         facility.id(),
                         facility.dealId(),
                         deal.leadOrganizationId(),
+                        deal.borrowerOrganizationId(),
                         facility.currency(),
                         facility.status() == FacilityStatus.FIXED,
                         facility.period().startDate(),

@@ -1,0 +1,58 @@
+package com.example.syndicateloan.loan.domain;
+
+import com.example.syndicateloan.shared.BusinessRuleException;
+import com.example.syndicateloan.shared.SharePie;
+import java.math.BigDecimal;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * ファシリティから引き出された元本の残高(ADR-001)。ファシリティごとに一つで、参加金融機関ごとの持分を
+ * シェアパイで持つ。元本の残高はシェアパイの合計で、別に持たない。
+ *
+ * @param id         記録する前は null
+ * @param facilityId ファシリティ
+ * @param status     状態
+ * @param sharePie   ローンのシェアパイ(参加金融機関ごとの、貸している元本)
+ * @param version    楽観的排他制御のバージョン。記録する前は 0
+ */
+public record Loan(Long id, long facilityId, LoanStatus status, SharePie sharePie, int version) {
+
+    public Loan {
+        Objects.requireNonNull(status, "status");
+        Objects.requireNonNull(sharePie, "sharePie");
+    }
+
+    /** UC-018 BR-003: 初回のドローダウンの実行で作るローン(まだ記録していない)。シェアパイは空。 */
+    public static Loan open(long facilityId) {
+        return new Loan(null, facilityId, LoanStatus.DRAFT, new SharePie(Map.of()), 0);
+    }
+
+    /** 元本の残高(シェアパイの合計)。 */
+    public BigDecimal principalBalance() {
+        return sharePie.total();
+    }
+
+    /**
+     * UC-018 step 5: 確定した拠出額をローンのシェアパイに足したローン。id とバージョンは変えない(記録するときに、
+     * 読んだときのバージョンと比べる)。
+     *
+     * @param contributions    参加金融機関ごとの確定した拠出額
+     * @param facilitySharePie ファシリティのシェアパイ
+     * @throws BusinessRuleException 足すと、ある参加金融機関のローンの持分がファシリティの持分を超えるとき
+     */
+    public Loan drawdown(SharePie contributions, SharePie facilitySharePie) {
+        // UC-018 BR-004: Each participant's loan share grows by its confirmed contribution.
+        SharePie drawn = sharePie.plus(contributions);
+        // UC-018 BR-004: A loan share never exceeds the participant's facility share.
+        drawn.shares().forEach((organizationId, amount) -> {
+            if (amount.compareTo(facilitySharePie.shareOf(organizationId)) > 0) {
+                throw new BusinessRuleException(
+                        "拠出を足すと、ローンの持分がファシリティの持分を超える参加金融機関があるため、実行できません。");
+            }
+        });
+        // UC-018 BR-009: A paid-off loan is being repaid again once its balance is above zero.
+        LoanStatus next = status == LoanStatus.COMPLETED && drawn.total().signum() > 0 ? LoanStatus.ACTIVE : status;
+        return new Loan(id, facilityId, next, drawn, version);
+    }
+}

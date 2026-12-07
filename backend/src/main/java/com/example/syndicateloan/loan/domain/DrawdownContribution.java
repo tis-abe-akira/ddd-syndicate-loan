@@ -127,6 +127,16 @@ public record DrawdownContribution(
                 answeredAmount, requestRevision, null));
     }
 
+    /**
+     * UC-018 A2 step 4: リード銀行が依頼額を指定し直した拠出。依頼額の版が1増え、回答は未回答に戻り、
+     * 回答の稟議から外れる(UC-017 BR-005: 前の版への稟議は、承認されても回答を確定しない)。
+     */
+    public DrawdownContribution respecified(BigDecimal newRequestedAmount) {
+        // UC-018 BR-011: Specifying again bumps the revision and resets the answer (UC-017 BR-005).
+        return new DrawdownContribution(drawdownId, organizationId, newRequestedAmount, ContributionAnswer.PENDING,
+                null, requestRevision + 1, null);
+    }
+
     // UC-017 BR-001: accepted = requested, declined = 0 yen, increased > requested (A3).
     // UC-017 BR-006: A participant asked for 0 yen answers by the same rule.
     private Optional<String> mismatch(ContributionAnswer chosen, BigDecimal amount) {
