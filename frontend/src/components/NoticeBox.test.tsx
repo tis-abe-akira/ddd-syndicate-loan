@@ -58,6 +58,16 @@ describe('NoticeBox', () => {
       .toHaveAttribute('href', '/drawdowns/1401/contribution')
   })
 
+  it('opens the drawdown’s execution from the notice that the answers are complete (UC-017 BR-003, UC-018 Trigger)', async () => {
+    const opened = { id: 5, kind: 'OTHER', message: 'ドローダウン(実行日 2026-12-14)への拠出の回答がそろいました。',
+      subjectRef: 'drawdown-execution:1401', createdAt: '2026-12-02T08:00:00', readAt: '2026-12-02T09:00:00' }
+    await renderBox({ opened })
+    const status = screen.getByRole('status')
+    expect(within(status).getByRole('link', { name: 'ドローダウン #1401 の実行を開く' }))
+      .toHaveAttribute('href', '/drawdowns/1401/execution')
+    expect(within(status).queryByRole('link', { name: /拠出の依頼を開く/ })).not.toBeInTheDocument()
+  })
+
   it('offers no way out of a notice about nothing (BR-005)', async () => {
     await renderBox({ opened: noticeList().notices[1] })
     expect(within(screen.getByRole('status')).queryByRole('link')).not.toBeInTheDocument()

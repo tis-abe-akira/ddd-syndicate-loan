@@ -64,3 +64,11 @@ export const contributionRequestQuery = (drawdownId: number, userId: number | un
     queryFn: () => api.contributionRequest(drawdownId),
     retry: false,
   })
+
+/** UC-018 step 2 (and A1 to A5, step 8 once executed): the confirmed contributions, their total, why not now. */
+export const drawdownExecutionQuery = (drawdownId: number, userId: number | undefined) =>
+  queryOptions({
+    queryKey: ['drawdown-execution', drawdownId, userId],
+    queryFn: () => api.drawdownExecution(drawdownId),
+    retry: false,
+  })

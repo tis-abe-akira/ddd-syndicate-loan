@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { ApiError, type Notice, type NoticeList } from '../api/client'
 import { approvalRequestIdOf, noticeKindLabel } from '../lib/approval'
 import { drawdownIdOf } from '../lib/contribution'
+import { drawdownExecutionIdOf } from '../lib/drawdownExecution'
 import { formatDateTime } from '../lib/format'
 
 /**
@@ -100,6 +101,7 @@ export function NoticeBox({
 function OpenedNotice({ notice }: { notice: Notice }) {
   const requestId = approvalRequestIdOf(notice.subjectRef)
   const drawdownId = drawdownIdOf(notice.subjectRef)
+  const executionId = drawdownExecutionIdOf(notice.subjectRef)
   return (
     <div className="outline-card stack" role="status">
       <span className="caption-uppercase">{noticeKindLabel(notice.kind)}</span>
@@ -127,6 +129,14 @@ function OpenedNotice({ notice }: { notice: Notice }) {
         <div className="row">
           <Link to="/drawdowns/$drawdownId/contribution" params={{ drawdownId }} className="button button-primary">
             ドローダウン #{drawdownId} への拠出の依頼を開く
+          </Link>
+        </div>
+      )}
+      {executionId !== undefined && (
+        // UC-017 BR-003, UC-018 Trigger: the answers are complete; the lead opens the drawdown's execution.
+        <div className="row">
+          <Link to="/drawdowns/$drawdownId/execution" params={{ drawdownId: executionId }} className="button button-primary">
+            ドローダウン #{executionId} の実行を開く
           </Link>
         </div>
       )}

@@ -68,6 +68,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/drawdowns/{drawdownId}/respecification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["respecify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/drawdowns/{drawdownId}/execution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["open_1"];
+        put?: never;
+        post: operations["execute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/drawdowns/{drawdownId}/contribution/approval-request": {
         parameters: {
             query?: never;
@@ -94,6 +126,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["propose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/drawdowns/{drawdownId}/cancellation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -235,7 +283,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["open_1"];
+        get: operations["open_2"];
         put?: never;
         post?: never;
         delete?: never;
@@ -523,6 +571,81 @@ export interface components {
             repaymentCycle: string;
             contributions: components["schemas"]["ContributionResponse"][];
         };
+        RequestedAmount: {
+            /** Format: int64 */
+            organizationId: number;
+            requestedAmount: number | null;
+        };
+        RespecificationRequest: {
+            /** Format: int32 */
+            version: number;
+            contributions: components["schemas"]["RequestedAmount"][];
+        };
+        AnsweredContribution: {
+            /** Format: int64 */
+            organizationId: number;
+            organizationName: string;
+            requestedAmount: number;
+            /** Format: int32 */
+            requestRevision: number;
+            /** @enum {string} */
+            answer: "PENDING" | "ACCEPTED" | "DECLINED" | "INCREASED";
+            confirmedAmount: number | null;
+            contributionRoom: number;
+        };
+        DrawdownExecutionView: {
+            /** Format: int64 */
+            drawdownId: number;
+            /** Format: int64 */
+            facilityId: number;
+            currency: string;
+            /** @enum {string} */
+            status: "REQUESTED" | "EXECUTED" | "CANCELLED";
+            /** Format: int32 */
+            version: number;
+            /** Format: date-time */
+            executedAt: string | null;
+            amount: number;
+            purpose: string;
+            /** Format: date */
+            drawdownDate: string;
+            annualInterestRate: number;
+            /** Format: int32 */
+            termMonths: number;
+            repaymentMethod: string;
+            repaymentCycle: string;
+            contributions: components["schemas"]["AnsweredContribution"][];
+            confirmedTotal: number;
+            difference: number | null;
+            /** @enum {string|null} */
+            blockedReason: "DRAWDOWN_EXECUTED" | "DRAWDOWN_CANCELLED" | "PAST_DRAWDOWN_DATE" | "UNCONFIRMED_ANSWERS" | "AMOUNT_MISMATCH" | "BEFORE_DRAWDOWN_DATE" | null;
+            /** Format: int32 */
+            loanVersion: number | null;
+            loanShares: components["schemas"]["LoanShare"][];
+            principalBalance: number;
+            schedule: components["schemas"]["Installment"][];
+        };
+        Installment: {
+            /** Format: int32 */
+            installmentNo: number;
+            /** Format: date */
+            dueDate: string;
+            principal: number;
+            interest: number;
+            payment: number;
+        };
+        LoanShare: {
+            /** Format: int64 */
+            organizationId: number;
+            organizationName: string;
+            amount: number;
+        };
+        DrawdownExecutionRequest: {
+            /** Format: int32 */
+            version: number;
+            /** Format: int32 */
+            loanVersion: number | null;
+        };
         ContributionApprovalRequest: {
             /** Format: int32 */
             requestRevision: number;
@@ -583,6 +706,10 @@ export interface components {
             /** Format: int64 */
             userId: number | null;
             candidates: components["schemas"]["ContributionRouteCandidateResponse"][];
+        };
+        DrawdownCancellationRequest: {
+            /** Format: int32 */
+            version: number;
         };
         ApprovalStepRequest: {
             kind: string;
@@ -1112,6 +1239,80 @@ export interface operations {
             };
         };
     };
+    respecify: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawdownId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RespecificationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DrawdownExecutionView"];
+                };
+            };
+        };
+    };
+    open_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawdownId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DrawdownExecutionView"];
+                };
+            };
+        };
+    };
+    execute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawdownId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrawdownExecutionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DrawdownExecutionView"];
+                };
+            };
+        };
+    };
     submit: {
         parameters: {
             query?: never;
@@ -1160,6 +1361,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ContributionApprovalProposalResponse"];
+                };
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                drawdownId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrawdownCancellationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DrawdownExecutionView"];
                 };
             };
         };
@@ -1356,7 +1583,7 @@ export interface operations {
             };
         };
     };
-    open_1: {
+    open_2: {
         parameters: {
             query?: never;
             header?: never;
