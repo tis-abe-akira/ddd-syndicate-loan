@@ -222,10 +222,10 @@ public class DrawdownExecutionService {
         Optional<Loan> loan = loans.findByFacilityId(facility.id());
         SharePie loanPie = loan.map(Loan::sharePie).orElseGet(() -> new SharePie(Map.of()));
         DrawdownCapacity capacity = new DrawdownCapacity(facility.sharePie(), loanPie);
-        List<DrawdownExecutionView.Contribution> contributions = drawdown.contributions().stream()
-                .map(c -> new DrawdownExecutionView.Contribution(c.organizationId(), names.get(c.organizationId()),
-                        c.requestedAmount(), c.requestRevision(), c.answer(), c.answeredAmount(),
-                        capacity.contributionRoom(c.organizationId())))
+        List<DrawdownExecutionView.AnsweredContribution> contributions = drawdown.contributions().stream()
+                .map(c -> new DrawdownExecutionView.AnsweredContribution(c.organizationId(),
+                        names.get(c.organizationId()), c.requestedAmount(), c.requestRevision(), c.answer(),
+                        c.answeredAmount(), capacity.contributionRoom(c.organizationId())))
                 .toList();
         List<DrawdownExecutionView.LoanShare> loanShares = loanPie.shares().entrySet().stream()
                 .map(share -> new DrawdownExecutionView.LoanShare(share.getKey(),

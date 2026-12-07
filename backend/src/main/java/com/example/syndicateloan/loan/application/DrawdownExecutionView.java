@@ -48,7 +48,7 @@ public record DrawdownExecutionView(
         int termMonths,
         String repaymentMethod,
         String repaymentCycle,
-        List<Contribution> contributions,
+        List<AnsweredContribution> contributions,
         BigDecimal confirmedTotal,
         @Schema(types = {"number", "null"}) BigDecimal difference,
         @Schema(types = {"string", "null"}) ExecutionBlocker blockedReason,
@@ -74,7 +74,7 @@ public record DrawdownExecutionView(
      * @param confirmedAmount  確定した拠出額。未回答なら null
      * @param contributionRoom 拠出の余地(UC-016 BR-002。A2 で指定し直せる上限)
      */
-    public record Contribution(
+    public record AnsweredContribution(
             long organizationId,
             String organizationName,
             BigDecimal requestedAmount,
