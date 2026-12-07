@@ -379,7 +379,7 @@ class UC017AnswerDrawdownContributionApiTest {
     @UseCase(id = "UC-017", businessRules = {"BR-003"})
     void an_approval_after_the_drawdown_was_executed_does_not_confirm_the_answer() {
         long requestId = submitted(REQUESTED, A_USER, "ACCEPTED", "6000000");
-        // リード銀行がドローダウンを実行した(UC-018。未実装のため行を書き換える)
+        // リード銀行がドローダウンを実行した(UC-018。クラスの説明のとおり行を書き換える)
         jdbc.update("update loan.drawdown set status = 'EXECUTED', executed_at = timestamp '2026-12-15 10:00:00', version = version + 1 where id = ?", REQUESTED);
 
         decide(requestId, A_MANAGER, "APPROVE");
@@ -394,7 +394,7 @@ class UC017AnswerDrawdownContributionApiTest {
     @UseCase(id = "UC-017", businessRules = {"BR-003"})
     void an_approval_after_the_drawdown_was_cancelled_does_not_confirm_the_answer() {
         long requestId = submitted(REQUESTED, A_USER, "ACCEPTED", "6000000");
-        // リード銀行がドローダウンを取り消した(UC-018。未実装のため行を書き換える)
+        // リード銀行がドローダウンを取り消した(UC-018。クラスの説明のとおり行を書き換える)
         jdbc.update("update loan.drawdown set status = 'CANCELLED', version = version + 1 where id = ?", REQUESTED);
 
         decide(requestId, A_MANAGER, "APPROVE");
@@ -422,7 +422,7 @@ class UC017AnswerDrawdownContributionApiTest {
     @UseCase(id = "UC-017", businessRules = {"BR-004", "BR-005"})
     void a_new_requested_amount_is_answered_while_the_old_answer_is_in_approval_and_the_old_approval_confirms_nothing() {
         long oldRequest = submitted(REQUESTED, A_USER, "ACCEPTED", "6000000");
-        // リード銀行が依頼額を指定し直した(UC-018。未実装のため行を書き換える): A 600万 → 700万、リード 500万 → 400万。
+        // リード銀行が依頼額を指定し直した(UC-018。クラスの説明のとおり行を書き換える): A 600万 → 700万、リード 500万 → 400万。
         // A の回答は未回答に戻り、新しい依頼額に対して回答し直す(BR-005)
         respecify(A, "7000000", 2);
         respecify(LEAD, "4000000", 2);

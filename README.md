@@ -56,7 +56,7 @@
 
 1. 稟議の画面(`/approvals`、`/notices`)はできた。再申請・再起案(UC-028/029)は `**Layers:** Service` で、業務が呼ぶので画面を持たない。
 2. CI(`.github/workflows/ci.yml`)はバックエンド・フロントエンド・E2E を走らせる。E2E は `cd frontend && npm run e2e`(Docker と JDK 25 が要る)。
-3. UC-016 ドローダウンを依頼する は Tested。UC-017 ドローダウンへの拠出を回答する も Tested(拠出の依頼の一覧 `/contributions` から入る)。UC-018 ドローダウンを実行する は実装とテストまで済んだ(`/drawdowns/{id}/execution`、Status は Approved のまま)。次は `/use-case-coverage UC-018` と UC-019。
+3. UC-016 ドローダウンを依頼する は Tested。UC-017 ドローダウンへの拠出を回答する も Tested(拠出の依頼の一覧 `/contributions` から入る)。UC-018 ドローダウンを実行する は実装とテストまで済んだ(`/drawdowns/{id}/execution`、Status は Approved のまま)。カバレッジ監査は抜けなし。[要確認] #100〜#104 が決まったら、仕様に反映して Tested にする。次は UC-019。
 
 ### 進め方の覚え書き
 
