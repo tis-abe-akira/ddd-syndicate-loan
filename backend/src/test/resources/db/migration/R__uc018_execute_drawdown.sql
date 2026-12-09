@@ -252,29 +252,30 @@ values (18563, 18561, 'amount', 0, null);
 insert into workflow.route_rule_step (id, route_rule_id, kind, step_order, position_id, default_user_id)
 values (18565, 18561, 'MAIN', 1, 18551, 18622);
 
--- 融資案件 18701〜18710 とファシリティ 18801〜18810(n はテスト: 1 本シナリオ、2 お知らせから、3 A1、4 A2、5 A3、
--- 6 A4、7 A5、8 A6、9 A7、10 A8)。ファシリティの持分は A 5千万 / B 3千万 / リード 2千万。A2・A3 だけ A・B 1千万ずつ
+-- 融資案件 18701〜18713 とファシリティ 18801〜18813(n はテスト: 1 本シナリオ、2 お知らせから、3 A1、4 A2、5 A3、
+-- 6 A4、7 A5、8 A6、9 A7、10 A8、11 A1 の否決、12 A10、13 A9)。ファシリティの持分は A 5千万 / B 3千万 / リード 2千万。
+-- A2・A3 だけ A・B 1千万ずつ
 insert into syndicate.deal (id, borrower_organization_id, lead_organization_id, purpose, requested_amount,
                             currency, requested_term_months, requested_repayment_method, status, applied_by,
                             applied_at)
 select 18700 + n, 18504, 18501, 'UC018 E2E 融資案件 ' || n, 100000000, 'JPY', 60, 'EQUAL_INSTALLMENT', 'FORMED',
        18601, timestamp '2026-02-01 10:00:00'
-from generate_series(1, 10) as n;
+from generate_series(1, 13) as n;
 insert into facility.facility (id, deal_id, commitment_amount, currency, start_date, end_date, status,
                                approval_request_id, version)
 select 18800 + n, 18700 + n, case when n in (4, 5) then 20000000 else 100000000 end, 'JPY', date '2026-11-02',
        date '2040-12-28', 'FIXED', null, 4
-from generate_series(1, 10) as n;
+from generate_series(1, 13) as n;
 insert into facility.facility_share (facility_id, organization_id, amount)
-select 18800 + n, 18502, 50000000 from generate_series(1, 10) as n where n not in (4, 5)
+select 18800 + n, 18502, 50000000 from generate_series(1, 13) as n where n not in (4, 5)
 union all
-select 18800 + n, 18503, 30000000 from generate_series(1, 10) as n where n not in (4, 5)
+select 18800 + n, 18503, 30000000 from generate_series(1, 13) as n where n not in (4, 5)
 union all
-select 18800 + n, 18501, 20000000 from generate_series(1, 10) as n where n not in (4, 5)
+select 18800 + n, 18501, 20000000 from generate_series(1, 13) as n where n not in (4, 5)
 union all
-select 18800 + n, 18502, 10000000 from generate_series(1, 10) as n where n in (4, 5)
+select 18800 + n, 18502, 10000000 from generate_series(1, 13) as n where n in (4, 5)
 union all
-select 18800 + n, 18503, 10000000 from generate_series(1, 10) as n where n in (4, 5);
+select 18800 + n, 18503, 10000000 from generate_series(1, 13) as n where n in (4, 5);
 
 -- ローン: 本シナリオのファシリティ 18801 だけ、2回目の実行(BR-003)。A 4,000万 / B 2,000万 / リード 1,000万
 insert into loan.loan (id, facility_id, status, version)
@@ -295,18 +296,28 @@ values (18851, 18502, 40000000),
 -- 18908 A6: 今日、700万円。A 400万 / B 200万 / リード 100万で確定
 -- 18909 A7: 今日、600万円。A 300万 / B 200万 / リード 100万で確定
 -- 18910 A8: 今日、800万円。A 400万 / B 300万 / リード 100万で確定
+-- 18911 A1 の否決: 2040-06-11、1,000万円。A 500万 / リード 200万で確定、B 300万は回答の稟議 18982 が否決された
+-- 18912 A10: 2040-06-12(依頼の後に祝日になった)、1,000万円。A 500万 / B 300万 / リード 200万で確定
+-- 18913 A9: 2040-06-13、10万円、元利均等 600か月、年 0%。A 5万 / B 3万 / リード 2万で確定
 insert into loan.drawdown (id, facility_id, amount, purpose, annual_interest_rate, drawdown_date, term_months,
                            repayment_cycle, repayment_method, status, executed_at, version)
-values (18901, 18801, 10000000, 'E2E 設備資金', 1.200000, (now() at time zone 'Asia/Tokyo')::date, 12, 'MONTHLY', 'EQUAL_INSTALLMENT', 'REQUESTED', null, 3),
+values (18901, 18801, 10000000, 'E2E 設備資金', 1.200000, date '2026-12-03', 12, 'MONTHLY', 'EQUAL_INSTALLMENT', 'REQUESTED', null, 3),
        (18902, 18802, 10000000, 'E2E 設備資金', 1.250000, date '2040-06-04', 36, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 2),
        (18903, 18803, 10000000, 'E2E 運転資金', 1.000000, date '2040-06-05', 12, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 2),
        (18904, 18804, 6000000, 'E2E 運転資金', 1.000000, date '2040-06-06', 12, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 2),
        (18905, 18805, 6000000, 'E2E 運転資金', 1.000000, date '2040-06-07', 12, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 2),
        (18906, 18806, 10000000, 'E2E 運転資金', 1.000000, date '2040-06-08', 12, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 3),
        (18907, 18807, 10000000, 'E2E 運転資金', 1.000000, date '2026-11-16', 12, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 3),
-       (18908, 18808, 7000000, 'E2E 運転資金', 1.000000, (now() at time zone 'Asia/Tokyo')::date, 12, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 3),
-       (18909, 18809, 6000000, 'E2E 運転資金', 1.000000, (now() at time zone 'Asia/Tokyo')::date, 12, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 3),
-       (18910, 18810, 8000000, 'E2E 運転資金', 1.000000, (now() at time zone 'Asia/Tokyo')::date, 12, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 3);
+       (18908, 18808, 7000000, 'E2E 運転資金', 1.000000, date '2026-12-03', 12, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 3),
+       (18909, 18809, 6000000, 'E2E 運転資金', 1.000000, date '2026-12-03', 12, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 3),
+       (18910, 18810, 8000000, 'E2E 運転資金', 1.000000, date '2026-12-03', 12, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 3),
+       (18911, 18811, 10000000, 'E2E 運転資金', 1.000000, date '2040-06-11', 12, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 2),
+       (18912, 18812, 10000000, 'E2E 運転資金', 1.000000, date '2040-06-12', 12, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 3),
+       (18913, 18813, 100000, 'E2E 運転資金', 0.000000, date '2040-06-13', 600, 'MONTHLY', 'EQUAL_INSTALLMENT', 'REQUESTED', null, 3);
+
+-- A10: 依頼の後に登録された祝日
+insert into shared.holiday (holiday, name)
+values (date '2040-06-12', 'UC018 E2E 後から決まった休日');
 
 -- 回答の稟議 18981: 参加行 B の、18902 への回答(応諾 300万円)。承認中で、承認者は参加行 B の課長
 insert into workflow.approval_request (id, organization_id, subject_type, subject_ref, title, body, drafter_id,
@@ -324,6 +335,24 @@ values (18981, 'requested_amount', '3000000'),
 insert into workflow.approval_step (id, request_id, round, kind, step_order, position_id, actor_id, auto_assigned,
                                     decision, comment, decided_at)
 values (18991, 18981, 1, 'MAIN', 1, 18551, 18622, true, 'PENDING', null, null);
+
+-- 回答の稟議 18982: 参加行 B の、18911 への回答(応諾 300万円)。参加行 B の課長が否決した。否決された回答は未回答の
+-- まま稟議から外れる(UC-017 BR-003)
+insert into workflow.approval_request (id, organization_id, subject_type, subject_ref, title, body, drafter_id,
+                                       route_rule_id, redrafted_from_id, status, round, submitted_at, decided_at,
+                                       version)
+values (18982, 18503, 'DRAWDOWN_CONTRIBUTION', 'drawdown-contribution:18911:18503:1',
+        'ドローダウン #18911(実行日 2040-06-11)への拠出の回答', null, 18621, 18561, null, 'REJECTED', 1,
+        timestamp '2026-12-01 10:00:00', timestamp '2026-12-02 10:00:00', 2);
+insert into workflow.approval_attribute (request_id, name, value)
+values (18982, 'amount', 3000000);
+insert into workflow.approval_condition (request_id, name, value)
+values (18982, 'requested_amount', '3000000'),
+       (18982, 'answer', 'ACCEPTED'),
+       (18982, 'contribution_amount', '3000000');
+insert into workflow.approval_step (id, request_id, round, kind, step_order, position_id, actor_id, auto_assigned,
+                                    decision, comment, decided_at)
+values (18992, 18982, 1, 'MAIN', 1, 18551, 18622, true, 'REJECTED', '見送り', timestamp '2026-12-02 10:00:00');
 
 insert into loan.drawdown_contribution (drawdown_id, organization_id, requested_amount, answer, answered_amount,
                                         request_revision, approval_request_id)
@@ -354,4 +383,13 @@ values (18901, 18502, 5000000, 'ACCEPTED', 5000000, 1, null),
        (18909, 18501, 1000000, 'ACCEPTED', 1000000, 1, null),
        (18910, 18502, 4000000, 'ACCEPTED', 4000000, 1, null),
        (18910, 18503, 3000000, 'ACCEPTED', 3000000, 1, null),
-       (18910, 18501, 1000000, 'ACCEPTED', 1000000, 1, null);
+       (18910, 18501, 1000000, 'ACCEPTED', 1000000, 1, null),
+       (18911, 18502, 5000000, 'ACCEPTED', 5000000, 1, null),
+       (18911, 18503, 3000000, 'PENDING', null, 1, null),
+       (18911, 18501, 2000000, 'ACCEPTED', 2000000, 1, null),
+       (18912, 18502, 5000000, 'ACCEPTED', 5000000, 1, null),
+       (18912, 18503, 3000000, 'ACCEPTED', 3000000, 1, null),
+       (18912, 18501, 2000000, 'ACCEPTED', 2000000, 1, null),
+       (18913, 18502, 50000, 'ACCEPTED', 50000, 1, null),
+       (18913, 18503, 30000, 'ACCEPTED', 30000, 1, null),
+       (18913, 18501, 20000, 'ACCEPTED', 20000, 1, null);

@@ -4,12 +4,12 @@
 // (UC018ExecuteDrawdownApiTest), the schedule's figures also in the domain (RepaymentScheduleTest).
 //
 // Test data: backend/src/test/resources/db/migration/R__uc018_execute_drawdown.sql, the 'UC018 E2E' organizations.
-// Every test has a deal, a facility and a drawdown of its own. The E2E backend runs on today's real date (Japan), so
-// the drawdowns that can be executed (main scenario, A6, A7, A8) are dated the day the migration ran, and the others
-// are dated in 2040 or on a day already past. A run that crosses midnight in Japan finds those four a day old (A5).
-// The drawdowns that can be executed differ in their amount, and the others in their date, so a test finds its own
-// notices by them. An execution or a cancellation cannot be undone, so there is no afterEach cleanup: every run starts
-// a fresh database (playwright.config.ts).
+// Every test has a deal, a facility and a drawdown of its own. The E2E backend's business "today" is pinned to
+// 2026-12-03, a Thursday (TestSyndicateLoanApplication), so the drawdowns that can be executed (main scenario, A6, A7,
+// A8) are dated that day whatever day the suite runs on (BR-002: on a weekend or a holiday they could not be), and
+// the others are dated in 2040 or on a day already past. The drawdowns that can be executed differ in their amount,
+// and the others in their date, so a test finds its own notices by them. An execution or a cancellation cannot be
+// undone, so there is no afterEach cleanup: every run starts a fresh database (playwright.config.ts).
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const LEAD_BANK = 'UC018 E2E リード銀行'
@@ -102,23 +102,13 @@ async function notices(page: Page, ...parts: string[]) {
   return parts.reduce((rows, part) => rows.filter({ hasText: part }), page.getByRole('row'))
 }
 
-/** The business "today" of the E2E backend: the date in Japan (ClockConfiguration), as the API and the screen show it. */
-function todayInJapan() {
-  const iso = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Tokyo',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date())
-  const [year, month, day] = iso.split('-').map(Number)
-  return { iso, label: `${year}年${month}月${day}日` }
-}
+/** The business "today" of the E2E backend (TestSyndicateLoanApplication), as the API and the screen show it. */
+const today = { iso: '2026-12-03', label: '2026年12月3日' }
 
 const DATE = /^\d{4}年\d{1,2}月\d{1,2}日$/
 
 test.describe('UC-018: ドローダウンを実行する', () => {
   test('main scenario - the lead bank executes the drawdown into the loan and gets its repayment schedule', { tag: '@UC-018' }, async ({ page }) => {
-    const today = todayInJapan()
     await page.goto('/')
     await actAs(page, LEAD, LEAD_BANK)
 
@@ -166,7 +156,13 @@ test.describe('UC-018: ドローダウンを実行する', () => {
     // Step 7: the borrower and every participant get a notice.
     const executed = `ドローダウン(実行日 ${today.iso})が実行されました。`
     await actAs(page, BORROWER_USER, BORROWER)
-    await expect(await notices(page, executed, '引き出した額は 10,000,000 円です。')).toHaveCount(1)
+    const borrowerNotice = await notices(page, executed, '引き出した額は 10,000,000 円です。')
+    await expect(borrowerNotice).toHaveCount(1)
+    // #104: the borrower's repayment schedule (UC-008) is not built, so the notice opens nothing; it never offers
+    // the participants' contribution request.
+    await borrowerNotice.getByRole('button', { name: '開く' }).click()
+    await expect(page.getByRole('status').filter({ hasText: executed })).toBeVisible()
+    await expect(page.getByRole('status').getByRole('link')).toHaveCount(0)
     await actAs(page, A, A_BANK)
     await expect(await notices(page, executed, '引き出した額 10,000,000 円のうち、貴社の拠出額は 5,000,000 円です。')).toHaveCount(1)
     await actAs(page, B, B_BANK)
@@ -213,6 +209,52 @@ test.describe('UC-018: ドローダウンを実行する', () => {
     )
     await expect(contribution(page, B_BANK).getByRole('cell')).toHaveText([B_BANK, '3,000,000 円', '未回答', '—'])
     await expect(executeButton(page)).toHaveCount(0)
+  })
+
+  test('A1: 回答の稟議が否決された参加金融機関に、依頼額を指定し直す', { tag: '@UC-018' }, async ({ page }) => {
+    await page.goto('/')
+    await actAs(page, LEAD, LEAD_BANK)
+    await openExecution(page, 18711)
+
+    // A1 step 1: B's answer is not confirmed, its approval having been rejected (UC-017 BR-003).
+    await expect(status(page, '拠出の回答が確定していない')).toHaveText(
+      `拠出の回答が確定していない参加金融機関があります: ${B_BANK}。回答の稟議が否決されたか差し戻された参加金融機関があります: ${B_BANK}。依頼額を指定し直すか、ドローダウンを取り消してください。`,
+    )
+    await expect(contribution(page, B_BANK).getByRole('cell')).toHaveText([
+      B_BANK, '3,000,000 円', '未回答(回答の稟議が否決か差し戻し)', '—',
+    ])
+    await expect(executeButton(page)).toHaveCount(0)
+
+    // A1 step 2, BR-011: the amounts requested now change nothing.
+    const form = page.getByRole('form', { name: '拠出の依頼額の指定し直し' })
+    const respecify = form.getByRole('button', { name: '依頼額を指定し直す' })
+    await respecify.click()
+    await expect(status(page, '何も変えていません。')).toBeVisible()
+    await expect(contribution(page, B_BANK).getByRole('cell')).toHaveText([
+      B_BANK, '3,000,000 円', '未回答(回答の稟議が否決か差し戻し)', '—',
+    ])
+
+    // A1 step 2, BR-011: B's 1,000,000, the lead's 4,000,000 and A's confirmed 5,000,000 make 10,000,000.
+    await form.getByLabel(B_BANK, { exact: true }).fill('1000000')
+    await form.getByLabel(LEAD_BANK, { exact: true }).fill('4000000')
+    await respecify.click()
+    await expect(status(page, '拠出の依頼額を指定し直しました。')).toBeVisible()
+    await expect(contribution(page, B_BANK).getByRole('cell')).toHaveText([B_BANK, '1,000,000 円', '未回答', '—'])
+    await expect(contribution(page, LEAD_BANK).getByRole('cell')).toHaveText([LEAD_BANK, '4,000,000 円', '未回答', '—'])
+    await expect(contribution(page, A_BANK).getByRole('cell')).toHaveText([A_BANK, '5,000,000 円', '応諾', '5,000,000 円'])
+    // No answer is stuck any more, so the amounts wait for the answers (A1).
+    await expect(form).toHaveCount(0)
+
+    // A2 step 4 (UC-016 BR-010): B gets the contribution request and can answer it again; the lead bank gets none.
+    await expect(await notices(page, '2040-06-11')).toHaveCount(0)
+    await actAs(page, B, B_BANK)
+    const notice = await notices(page, '2040-06-11')
+    await expect(notice).toHaveCount(1)
+    await notice.getByRole('button', { name: '開く' }).click()
+    await page.getByRole('status').getByRole('link', { name: /への拠出の依頼を開く$/ }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'ドローダウンへの拠出の回答' })).toBeVisible()
+    await expect(page.getByRole('group', { name: '自社への拠出の依頼額' })).toContainText('1,000,000 円')
+    await expect(page.getByRole('button', { name: '回答の稟議を起案する' })).toBeVisible()
   })
 
   test('A2: 拠出の合計が合わず、依頼額を指定し直す', { tag: '@UC-018' }, async ({ page }) => {
@@ -315,7 +357,6 @@ test.describe('UC-018: ドローダウンを実行する', () => {
   })
 
   test('A6: 担当者が実行せずに取り消す', { tag: '@UC-018' }, async ({ page }) => {
-    const today = todayInJapan()
     await page.goto('/')
     await actAs(page, LEAD, LEAD_BANK)
     await openExecution(page, 18708)
@@ -388,6 +429,43 @@ test.describe('UC-018: ドローダウンを実行する', () => {
     await expect(executeButton(page)).toBeVisible()
     await expect(contribution(page, A_BANK).getByRole('cell')).toHaveText([A_BANK, '4,000,000 円', '応諾', '4,000,000 円'])
     await expect(confirmedTotal(page)).toContainText('8,000,000 円')
+  })
+
+  test('A9: 返済予定表を作れない', { tag: '@UC-018' }, async ({ page }) => {
+    await page.goto('/')
+    await actAs(page, LEAD, LEAD_BANK)
+    await openExecution(page, 18713)
+
+    // A9 step 1 (BR-005): 600 monthly payments of 100,000 yen at 0% are 167 yen each (100,000 ÷ 600 rounded up),
+    // which repay the principal by the 599th, before the last; the screen says so before the drawdown date.
+    await expect(confirmedTotal(page)).toContainText('100,000 円')
+    await expect(status(page, '返済予定表を作れません')).toHaveText(
+      'この返済期間と年利では、最終回より前に元本の残りがなくなるため、返済予定表を作れません。実行できません。',
+    )
+    await expect(executeButton(page)).toHaveCount(0)
+    await expect(page.getByRole('form', { name: '拠出の依頼額の指定し直し' })).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'ローンのシェアパイ' })).toHaveCount(0)
+  })
+
+  test('A10: 実行日が銀行営業日でなくなった', { tag: '@UC-018' }, async ({ page }) => {
+    await page.goto('/')
+    await actAs(page, LEAD, LEAD_BANK)
+    await openExecution(page, 18712)
+
+    // A10 step 1 (BR-002): 2040-06-12 became a holiday after the request; the drawdown can only be cancelled.
+    await expect(confirmedTotal(page)).toContainText('10,000,000 円')
+    await expect(status(page, '実行日(')).toHaveText(
+      '実行日(2040年6月12日)が銀行営業日でなくなったため、実行できません。取り消すだけです。',
+    )
+    await expect(executeButton(page)).toHaveCount(0)
+    await expect(page.getByRole('form', { name: '拠出の依頼額の指定し直し' })).toHaveCount(0)
+
+    // A10 steps 2, 3.
+    await cancel(page)
+    await actAs(page, A, A_BANK)
+    await expect(await notices(page, 'ドローダウン(実行日 2040-06-12、引き出す額 10,000,000 円)が取り消されました。')).toHaveCount(1)
+    await actAs(page, B, B_BANK)
+    await expect(await notices(page, 'ドローダウン(実行日 2040-06-12、引き出す額 10,000,000 円)が取り消されました。')).toHaveCount(1)
   })
 
   test('precondition - a user of a participant bank cannot open the execution', { tag: '@UC-018' }, async ({ page }) => {
