@@ -190,16 +190,25 @@ class RepaymentScheduleTest {
 
     @Test
     @UseCase(id = "UC-018", businessRules = {"BR-005", "BR-008"})
-    void EX_113_the_last_installment_may_repay_no_principal_when_the_rest_is_used_up_exactly() {
-        // 2 ÷ 3 を切り上げて 1 円ずつ。2回目で元本が尽き、最終回の元本は残りの0円
-        RepaymentSchedule schedule = equal(2, "0", 3);
+    void EX_113_the_principal_lasting_until_the_last_installment_makes_a_schedule() {
+        // 3 ÷ 3 = 1 円ずつ。元本は最終回で尽きる(許可側の境界)
+        RepaymentSchedule schedule = equal(3, "0", 3);
 
-        assertThat(RepaymentSchedule.canBeMade(terms(2, "0", 3, RepaymentMethod.EQUAL_INSTALLMENT, DRAWDOWN_DATE)))
+        assertThat(RepaymentSchedule.canBeMade(terms(3, "0", 3, RepaymentMethod.EQUAL_INSTALLMENT, DRAWDOWN_DATE)))
                 .isTrue();
         assertInstallment(schedule, 1, 1, 0);
         assertInstallment(schedule, 2, 1, 0);
-        assertInstallment(schedule, 3, 0, 0);
-        assertThat(schedule.principalTotal()).isEqualByComparingTo("2");
+        assertInstallment(schedule, 3, 1, 0);
+        assertThat(schedule.principalTotal()).isEqualByComparingTo("3");
+    }
+
+    @Test
+    @UseCase(id = "UC-018", scenario = "A9: 返済予定表を作れない", businessRules = {"BR-005"})
+    void EX_117_no_schedule_is_made_when_the_principal_reaches_zero_before_the_last_installment() {
+        // 2 ÷ 3 を切り上げて 1 円ずつ。2回目で元本が0円になり、最終回の元本が0円になる(拒否側の境界)
+        assertThatThrownBy(() -> equal(2, "0", 3)).isInstanceOf(BusinessRuleException.class);
+        assertThat(RepaymentSchedule.canBeMade(terms(2, "0", 3, RepaymentMethod.EQUAL_INSTALLMENT, DRAWDOWN_DATE)))
+                .isFalse();
     }
 
     @Test

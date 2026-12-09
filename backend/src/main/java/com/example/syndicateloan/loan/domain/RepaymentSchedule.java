@@ -60,8 +60,8 @@ public record RepaymentSchedule(List<Installment> installments) {
     }
 
     /**
-     * UC-018 A9: ドローダウンの条件で返済予定表を作れるか。元利均等返済で、最終回より前に元本の残りがなくなるなら
-     * 作れない(BR-005)。返済日は確かめない。
+     * UC-018 A9: ドローダウンの条件で返済予定表を作れるか。元利均等返済で、最終回より前に元本の残りがなくなる(0円に
+     * なる)なら作れない(BR-005)。返済日は確かめない。
      */
     public static boolean canBeMade(DrawdownTerms terms) {
         return amounts(terms).isPresent();
@@ -92,8 +92,8 @@ public record RepaymentSchedule(List<Installment> installments) {
         for (int number = 1; number <= count; number++) {
             BigInteger interest = monthlyInterest(remaining, rateNumerator);
             BigInteger repaid = number == count ? remaining : payment.subtract(interest);
-            // UC-018 BR-005 (A9): the principal runs out before the last installment; BR-008 allows no negative balance.
-            if (repaid.compareTo(remaining) > 0) {
+            // UC-018 BR-005 (A9): the principal runs out (reaches 0) before the last installment.
+            if (number < count && repaid.compareTo(remaining) >= 0) {
                 return Optional.empty();
             }
             amounts.add(new Amounts(number, repaid, interest));
