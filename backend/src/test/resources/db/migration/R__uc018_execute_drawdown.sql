@@ -55,26 +55,26 @@ insert into syndicate.deal (id, borrower_organization_id, lead_organization_id, 
                             applied_at)
 select 18200 + n, 18005, 18001, 'UC018 融資案件 ' || n, 100000000, 'JPY', 60, 'EQUAL_INSTALLMENT', 'FORMED', 18101,
        timestamp '2026-02-01 10:00:00'
-from generate_series(1, 16) as n;
+from generate_series(1, 17) as n;
 
--- ファシリティ(すべて FIXED、引き出せる期間 2026-11-02〜2027-03-31)
+-- ファシリティ(すべて FIXED、引き出せる期間 2026-11-02〜2027-03-31)。18317 は A9
 -- 18301 初回、18302 2回目、18306 未確定、18307 足りない: A 5千万 / B 3千万 / リード 2千万
 -- ほか: A・B 1千万ずつ
 insert into facility.facility (id, deal_id, commitment_amount, currency, start_date, end_date, status,
                                approval_request_id, version)
 select 18300 + n, 18200 + n, case when n in (1, 2, 6, 7) then 100000000 else 20000000 end, 'JPY',
        date '2026-11-02', date '2027-03-31', 'FIXED', null, 4
-from generate_series(1, 16) as n;
+from generate_series(1, 17) as n;
 insert into facility.facility_share (facility_id, organization_id, amount)
-select 18300 + n, 18002, 50000000 from generate_series(1, 16) as n where n in (1, 2, 6, 7)
+select 18300 + n, 18002, 50000000 from generate_series(1, 17) as n where n in (1, 2, 6, 7)
 union all
-select 18300 + n, 18003, 30000000 from generate_series(1, 16) as n where n in (1, 2, 6, 7)
+select 18300 + n, 18003, 30000000 from generate_series(1, 17) as n where n in (1, 2, 6, 7)
 union all
-select 18300 + n, 18001, 20000000 from generate_series(1, 16) as n where n in (1, 2, 6, 7)
+select 18300 + n, 18001, 20000000 from generate_series(1, 17) as n where n in (1, 2, 6, 7)
 union all
-select 18300 + n, 18002, 10000000 from generate_series(1, 16) as n where n not in (1, 2, 6, 7)
+select 18300 + n, 18002, 10000000 from generate_series(1, 17) as n where n not in (1, 2, 6, 7)
 union all
-select 18300 + n, 18003, 10000000 from generate_series(1, 16) as n where n not in (1, 2, 6, 7);
+select 18300 + n, 18003, 10000000 from generate_series(1, 17) as n where n not in (1, 2, 6, 7);
 
 -- ローン
 -- 18452(18302): 返済中。A 4,000万 / B 2,000万 / リード 1,000万
@@ -128,6 +128,7 @@ values (date '2027-05-03', '憲法記念日'),
 -- 18412(18312)、18413(18313)、18414(18314): 200万円。A・B 100万ずつ確定(トランザクションの外で動かすテスト用)
 -- 18415(18315): 200万円。A 応諾 100万 / B 辞退 0円(依頼 100万)で確定(トランザクションの外で動かすテスト用)
 -- 18416(18316): 200万円。A 辞退(依頼 100万、版 999)/ B 辞退(依頼 100万、版 998)で確定
+-- 18419(18317): 10万円、元利均等 600か月、年 0%。A・B 5万ずつ確定。毎回 167円で、最終回より前に元本がなくなる(A9)
 -- 18417(18302): 実行済み。18418(18302): 取り消し済み
 insert into loan.drawdown (id, facility_id, amount, purpose, annual_interest_rate, drawdown_date, term_months,
                            repayment_cycle, repayment_method, status, executed_at, version)
@@ -147,6 +148,7 @@ values (18401, 18301, 10000000, '設備資金', 1.200000, date '2026-12-03', 12,
        (18414, 18314, 2000000, '運転資金', 1.000000, date '2026-12-03', 3, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 2),
        (18415, 18315, 2000000, '運転資金', 1.000000, date '2026-12-03', 3, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 2),
        (18416, 18316, 2000000, '運転資金', 1.000000, date '2026-12-03', 3, 'MONTHLY', 'BULLET_PAYMENT', 'REQUESTED', null, 2),
+       (18419, 18317, 100000, '運転資金', 0.000000, date '2026-12-03', 600, 'MONTHLY', 'EQUAL_INSTALLMENT', 'REQUESTED', null, 2),
        (18417, 18302, 10000000, '運転資金', 1.500000, date '2026-11-16', 60, 'MONTHLY', 'EQUAL_INSTALLMENT', 'EXECUTED', timestamp '2026-11-16 10:00:00', 4),
        (18418, 18302, 5000000, '運転資金', 1.500000, date '2026-11-20', 12, 'MONTHLY', 'BULLET_PAYMENT', 'CANCELLED', null, 1);
 
@@ -205,6 +207,8 @@ values (18401, 18002, 5000000, 'ACCEPTED', 5000000, 1, null),
        (18415, 18003, 1000000, 'DECLINED', 0, 1, null),
        (18416, 18002, 1000000, 'DECLINED', 0, 999, null),
        (18416, 18003, 1000000, 'DECLINED', 0, 998, null),
+       (18419, 18002, 50000, 'ACCEPTED', 50000, 1, null),
+       (18419, 18003, 50000, 'ACCEPTED', 50000, 1, null),
        (18417, 18002, 5000000, 'ACCEPTED', 5000000, 1, null),
        (18417, 18003, 3000000, 'ACCEPTED', 3000000, 1, null),
        (18417, 18001, 2000000, 'ACCEPTED', 2000000, 1, null),
@@ -214,9 +218,9 @@ values (18401, 18002, 5000000, 'ACCEPTED', 5000000, 1, null),
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- E2E(frontend/e2e/UC-018-ドローダウンを実行する.spec.ts)のテストデータ。API テストは使わない。
--- E2E の業務の「今日」は実際の日付(日本時間)。実行できるドローダウン(本シナリオ、A6、A7、A8)の実行日は、
--- migration が走った日の日本時間の日付にする。UC-018 は実行日が銀行営業日かを確かめないので、週末や祝日でも実行できる
--- (UC-016 はそのような実行日の依頼を受け付けないが、テストは毎日走らせたい)。実行日が今日でない流れ(A1〜A5、
+-- E2E の業務の「今日」は 2026-12-03(木、日本時間)に固定する(TestSyndicateLoanApplication)。UC-018 は実行日が
+-- 銀行営業日であることを確かめる(BR-002、A10)ので、実際の日付では週末や年末年始に実行できず、テストを毎日走らせられない。
+-- 実行できるドローダウン(本シナリオ、A6、A7、A8)の実行日は 2026-12-03。実行日が今日でない流れ(A1〜A5、A9、A10、
 -- お知らせから)は、2040 年の銀行営業日か、過ぎた日 2026-11-16 を使う。引き出せる期間は 2026-11-02〜2040-12-28。
 -- テストごとに、融資案件・ファシリティ・ドローダウンを一つずつ持つ。お知らせは入れない(ほかのテストがお知らせの全件を
 -- 数えるため)。回答がそろったお知らせは、テストの中で、最後の回答の稟議を承認して届ける(UC-017 BR-003)。

@@ -80,7 +80,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * UC-018 A1・A2・A4・A5: 業務ルールの違反(business-rule)に、理由(reason)と、画面が示す値(回答が確定していない
+     * UC-018 A1・A2・A4・A5・A9・A10: 業務ルールの違反(business-rule)に、理由(reason)と、画面が示す値(回答が確定していない
      * 参加金融機関、合計と引き出す額の差、実行日)を添える。
      */
     @ExceptionHandler(DrawdownNotExecutableException.class)

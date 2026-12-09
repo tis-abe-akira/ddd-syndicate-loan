@@ -194,6 +194,8 @@ class RepaymentScheduleTest {
         // 2 ÷ 3 を切り上げて 1 円ずつ。2回目で元本が尽き、最終回の元本は残りの0円
         RepaymentSchedule schedule = equal(2, "0", 3);
 
+        assertThat(RepaymentSchedule.canBeMade(terms(2, "0", 3, RepaymentMethod.EQUAL_INSTALLMENT, DRAWDOWN_DATE)))
+                .isTrue();
         assertInstallment(schedule, 1, 1, 0);
         assertInstallment(schedule, 2, 1, 0);
         assertInstallment(schedule, 3, 0, 0);
@@ -201,13 +203,20 @@ class RepaymentScheduleTest {
     }
 
     @Test
-    @UseCase(id = "UC-018", businessRules = {"BR-005", "BR-008"})
+    @UseCase(id = "UC-018", scenario = "A9: 返済予定表を作れない", businessRules = {"BR-005", "BR-008"})
     void EX_114_no_schedule_is_made_when_the_principal_would_run_out_before_the_last_installment() {
         // 1 ÷ 3 を切り上げて 1 円。1回目で元本が尽き、2回目の元本(1円)が残りを超える。元本の合計が引き出した額に
-        // 等しい予定表は BR-005 の決め方では作れないので、作らない(仕様の未決事項として報告する)
+        // 等しい予定表は BR-005 の決め方では作れないので、作らない(A9)
         assertThatThrownBy(() -> equal(1, "0", 3)).isInstanceOf(BusinessRuleException.class);
+        assertThat(RepaymentSchedule.canBeMade(terms(1, "0", 3, RepaymentMethod.EQUAL_INSTALLMENT, DRAWDOWN_DATE)))
+                .isFalse();
         // 0% で 100,000 円を 600 回: 167 円 × 599 回 = 100,033 円が元本を超える
         assertThatThrownBy(() -> equal(100_000, "0", 600)).isInstanceOf(BusinessRuleException.class);
+        assertThat(RepaymentSchedule.canBeMade(
+                terms(100_000, "0", 600, RepaymentMethod.EQUAL_INSTALLMENT, DRAWDOWN_DATE))).isFalse();
+        // バレット返済は、最終回に元本の全額を払うので、いつでも作れる(BR-006)
+        assertThat(RepaymentSchedule.canBeMade(terms(1, "0", 3, RepaymentMethod.BULLET_PAYMENT, DRAWDOWN_DATE)))
+                .isTrue();
     }
 
     private static RepaymentSchedule equal(long amount, String rate, int months) {

@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Predicate;
 
 /**
@@ -39,16 +40,12 @@ public record RepaymentSchedule(List<Installment> installments) {
      *
      * @param terms         ドローダウンの条件。返済日は実行日から数える
      * @param isBusinessDay 銀行営業日か(C-005)
-     * @throws BusinessRuleException 最終回より前に元本の残りが尽き、BR-005 の決め方では予定表が決まらないとき
+     * @throws BusinessRuleException 最終回より前に元本の残りが尽き、BR-005 の決め方では予定表を作れないとき(A9)
      */
     public static RepaymentSchedule of(DrawdownTerms terms, Predicate<LocalDate> isBusinessDay) {
-        BigInteger principal = terms.amount().toBigIntegerExact();
-        BigInteger rateNumerator = terms.annualInterestRate().setScale(6).unscaledValue();
-        int count = terms.termMonths();
-        List<Amounts> amounts = switch (terms.repaymentMethod()) {
-            case EQUAL_INSTALLMENT -> equalInstallments(principal, rateNumerator, count);
-            case BULLET_PAYMENT -> bulletPayment(principal, rateNumerator, count);
-        };
+        // UC-018 A9 (BR-005): no schedule when the principal would run out before the last installment.
+        List<Amounts> amounts = amounts(terms).orElseThrow(() -> new BusinessRuleException(
+                "この返済期間と年利では、最終回より前に元本の残りがなくなるため、元利均等返済の返済予定表を作れません。"));
         List<Installment> installments = amounts.stream()
                 .map(each -> new Installment(each.number(),
                         dueDate(terms.drawdownDate(), each.number(), isBusinessDay),
@@ -62,29 +59,47 @@ public record RepaymentSchedule(List<Installment> installments) {
         return schedule;
     }
 
+    /**
+     * UC-018 A9: ドローダウンの条件で返済予定表を作れるか。元利均等返済で、最終回より前に元本の残りがなくなるなら
+     * 作れない(BR-005)。返済日は確かめない。
+     */
+    public static boolean canBeMade(DrawdownTerms terms) {
+        return amounts(terms).isPresent();
+    }
+
     /** 元本の合計。 */
     public BigDecimal principalTotal() {
         return installments.stream().map(Installment::principal).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
+    /** 各回の元本と利息。作れないとき(A9)は空。 */
+    private static Optional<List<Amounts>> amounts(DrawdownTerms terms) {
+        BigInteger principal = terms.amount().toBigIntegerExact();
+        BigInteger rateNumerator = terms.annualInterestRate().setScale(6).unscaledValue();
+        int count = terms.termMonths();
+        return switch (terms.repaymentMethod()) {
+            case EQUAL_INSTALLMENT -> equalInstallments(principal, rateNumerator, count);
+            case BULLET_PAYMENT -> Optional.of(bulletPayment(principal, rateNumerator, count));
+        };
+    }
+
     // UC-018 BR-005: A constant payment rounded up; interest on the balance rounded down; the last
     // installment takes the remaining principal.
-    private static List<Amounts> equalInstallments(BigInteger principal, BigInteger rateNumerator, int count) {
+    private static Optional<List<Amounts>> equalInstallments(BigInteger principal, BigInteger rateNumerator, int count) {
         BigInteger payment = equalPayment(principal, rateNumerator, count);
         List<Amounts> amounts = new ArrayList<>();
         BigInteger remaining = principal;
         for (int number = 1; number <= count; number++) {
             BigInteger interest = monthlyInterest(remaining, rateNumerator);
             BigInteger repaid = number == count ? remaining : payment.subtract(interest);
-            // UC-018 BR-008: no installment repays more than the remaining principal (no negative balance).
+            // UC-018 BR-005 (A9): the principal runs out before the last installment; BR-008 allows no negative balance.
             if (repaid.compareTo(remaining) > 0) {
-                throw new BusinessRuleException("この返済期間と年利では、最終回より前に元本の残りがなくなるため、"
-                        + "元利均等返済の返済予定表を作れません。");
+                return Optional.empty();
             }
             amounts.add(new Amounts(number, repaid, interest));
             remaining = remaining.subtract(repaid);
         }
-        return amounts;
+        return Optional.of(amounts);
     }
 
     /**

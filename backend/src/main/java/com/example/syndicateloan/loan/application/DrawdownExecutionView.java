@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * UC-018 step 2(と A1〜A5)、step 8: ドローダウンの実行の画面に示す内容。
+ * UC-018 step 2(と A1〜A5、A9、A10)、step 8: ドローダウンの実行の画面に示す内容。
  *
  * @param drawdownId         ドローダウン
  * @param facilityId         引き出し元のファシリティ
@@ -29,6 +29,8 @@ import java.util.List;
  * @param confirmedTotal     確定した拠出額の合計(step 2)
  * @param difference         確定した拠出額の合計 − 引き出す額(A2。負なら足りない額)。回答がそろっていなければ null
  * @param blockedReason      今は実行できない理由(step 4)。実行できるなら null
+ * @param respecifiable      今、依頼額を指定し直せる(BR-011: A1 で回答の稟議が否決されたか差し戻された参加金融機関が
+ *                           いるか、A2)
  * @param loanVersion        ローンのバージョン(実行のときに送り返す。A7)。ローンがまだなければ null
  * @param loanShares         今のローンのシェアパイ(step 8)。ローンがまだなければ空
  * @param principalBalance   今のローンの元本の残高(シェアパイの合計)
@@ -52,6 +54,7 @@ public record DrawdownExecutionView(
         BigDecimal confirmedTotal,
         @Schema(types = {"number", "null"}) BigDecimal difference,
         @Schema(types = {"string", "null"}) ExecutionBlocker blockedReason,
+        boolean respecifiable,
         @Schema(types = {"integer", "null"}) Integer loanVersion,
         List<LoanShare> loanShares,
         BigDecimal principalBalance,
@@ -72,7 +75,8 @@ public record DrawdownExecutionView(
      * @param requestRevision  依頼額の版
      * @param answer           回答(PENDING は未回答)
      * @param confirmedAmount  確定した拠出額。未回答なら null
-     * @param contributionRoom 拠出の余地(UC-016 BR-002。A2 で指定し直せる上限)
+     * @param contributionRoom 拠出の余地(UC-016 BR-002。A1、A2 で指定し直せる上限)
+     * @param approvalStalled  回答が確定しておらず、今の依頼額への回答の稟議が否決されたか差し戻された(A1、BR-011)
      */
     public record AnsweredContribution(
             long organizationId,
@@ -81,7 +85,8 @@ public record DrawdownExecutionView(
             int requestRevision,
             ContributionAnswer answer,
             @Schema(types = {"number", "null"}) BigDecimal confirmedAmount,
-            BigDecimal contributionRoom) {
+            BigDecimal contributionRoom,
+            boolean approvalStalled) {
     }
 
     /**

@@ -197,6 +197,11 @@ public class ApprovalRequestService implements ApprovalRequests {
         return submitted(id, status, steps);
     }
 
+    @Override
+    public Optional<ApprovalStatus> latestStatus(long organizationId, String subjectType, String subjectRef) {
+        return requests.findLatest(organizationId, subjectType, subjectRef).map(LatestRequest::status);
+    }
+
     // UC-029 BR-001: only when the latest request for the subject was rejected.
     // UC-029 BR-003: compared with that latest rejection only.
     // UC-029 BR-004: no waiting period after the rejection.

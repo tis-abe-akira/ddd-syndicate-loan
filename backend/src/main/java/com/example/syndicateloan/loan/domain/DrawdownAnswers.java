@@ -70,19 +70,24 @@ public record DrawdownAnswers(
     }
 
     /**
-     * UC-018 step 4: 今日、実行できない理由。実行できるなら空。理由が重なるときは {@link ExecutionBlocker} の並びの
+     * UC-018 step 4: 今、実行できない理由。実行できるなら空。理由が重なるときは {@link ExecutionBlocker} の並びの
      * 先のもの。
      */
-    public Optional<ExecutionBlocker> executionBlocker(LocalDate today) {
+    public Optional<ExecutionBlocker> executionBlocker(ExecutionCircumstances circumstances) {
         if (status == DrawdownStatus.EXECUTED) {
             return Optional.of(ExecutionBlocker.DRAWDOWN_EXECUTED);
         }
         if (status == DrawdownStatus.CANCELLED) {
             return Optional.of(ExecutionBlocker.DRAWDOWN_CANCELLED);
         }
+        LocalDate today = circumstances.today();
         // UC-018 BR-010: A request past its drawdown date is not executed, only cancelled (A5).
         if (today.isAfter(terms.drawdownDate())) {
             return Optional.of(ExecutionBlocker.PAST_DRAWDOWN_DATE);
+        }
+        // UC-018 BR-002: A drawdown date that is no longer a bank business day is not executed, only cancelled (A10).
+        if (!circumstances.drawdownDateIsBusinessDay()) {
+            return Optional.of(ExecutionBlocker.DRAWDOWN_DATE_NOT_BUSINESS_DAY);
         }
         // UC-018 BR-001: Every participant's answer is confirmed (A1).
         if (!answersComplete()) {
@@ -92,11 +97,30 @@ public record DrawdownAnswers(
         if (difference().signum() != 0) {
             return Optional.of(ExecutionBlocker.AMOUNT_MISMATCH);
         }
+        // UC-018 BR-005: The terms make a repayment schedule (A9).
+        if (!RepaymentSchedule.canBeMade(terms)) {
+            return Optional.of(ExecutionBlocker.SCHEDULE_NOT_POSSIBLE);
+        }
         // UC-018 BR-002: A drawdown is executed on its drawdown date, not before (A4).
         if (today.isBefore(terms.drawdownDate())) {
             return Optional.of(ExecutionBlocker.BEFORE_DRAWDOWN_DATE);
         }
         return Optional.empty();
+    }
+
+    /**
+     * UC-018 BR-011: 今、依頼額を指定し直せる。確定した拠出額の合計が引き出す額と違うとき(A2)と、回答の稟議が否決
+     * されたか差し戻された参加金融機関がいるとき(A1)。
+     */
+    public boolean respecifiable(ExecutionCircumstances circumstances) {
+        return switch (executionBlocker(circumstances).orElse(null)) {
+            // UC-018 BR-011: the confirmed total differs from the amount drawn (A2).
+            case AMOUNT_MISMATCH -> true;
+            // UC-018 BR-011: a participant's answer is stuck in a rejected or sent-back approval (A1).
+            case UNCONFIRMED_ANSWERS -> unconfirmed().stream()
+                    .anyMatch(c -> circumstances.stalledAnswers().contains(c.organizationId()));
+            case null, default -> false;
+        };
     }
 
     /** step 5: 参加金融機関ごとの確定した拠出額。すべての回答が確定しているときだけ。 */
@@ -133,22 +157,21 @@ public record DrawdownAnswers(
     }
 
     /**
-     * A2 step 2〜4: 担当者が指定し直した依頼額を確かめ、依頼額を変えた参加金融機関の拠出を返す。依頼額が今と同じ
-     * 参加金融機関は、依頼額を変えない参加金融機関として、確定した拠出額のまま残る。
+     * A1 step 2、A2 step 2〜4: 担当者が指定し直した依頼額を確かめ、依頼額を変えた参加金融機関の拠出を返す。依頼額が
+     * 今と同じ参加金融機関は、依頼額を変えない参加金融機関として、回答のまま残る。
      *
-     * @param specified 参加金融機関ごとの、指定し直した後の依頼額(すべての参加金融機関)
-     * @param capacity  ファシリティとローンのシェアパイ(拠出の余地)
-     * @param today     今日
-     * @return 依頼額を変えた参加金融機関の拠出(版が1増え、回答は未回答)
-     * @throws BusinessRuleException 今は指定し直せないとき(合計が合っている、未確定の回答がある、実行日を過ぎた)
+     * @param specified     参加金融機関ごとの、指定し直した後の依頼額(すべての参加金融機関)
+     * @param capacity      ファシリティとローンのシェアパイ(拠出の余地)
+     * @param circumstances 今日、実行日が銀行営業日か、回答の稟議が止まった参加金融機関
+     * @return 依頼額を変えた参加金融機関の拠出(版が1増え、回答は未回答)。変えた参加金融機関がなければ空
+     * @throws BusinessRuleException 今は指定し直せないとき(BR-011 の A1、A2 のどちらでもない)
      * @throws InvalidInputException 指定し直した依頼額が BR-011 を満たさないとき(A2 step 3)
      */
     public List<DrawdownContribution> respecify(
-            Map<Long, BigDecimal> specified, DrawdownCapacity capacity, LocalDate today) {
-        // UC-018 A2: specifying again is for a total that does not match once every answer is confirmed.
-        Optional<ExecutionBlocker> blocker = executionBlocker(today);
-        if (blocker.filter(b -> b == ExecutionBlocker.AMOUNT_MISMATCH).isEmpty()) {
-            throw new BusinessRuleException(notRespecifiable(blocker.orElse(null)));
+            Map<Long, BigDecimal> specified, DrawdownCapacity capacity, ExecutionCircumstances circumstances) {
+        // UC-018 BR-011: specifying again is for a total that does not match (A2) or a stuck answer (A1).
+        if (!respecifiable(circumstances)) {
+            throw new BusinessRuleException(notRespecifiable(executionBlocker(circumstances).orElse(null)));
         }
         List<FieldError> errors = new ArrayList<>();
         for (Long organizationId : specified.keySet()) {
@@ -175,8 +198,9 @@ public record DrawdownAnswers(
                 errors.add(new FieldError(field(organizationId), "拠出の依頼額は拠出の余地("
                         + yen(capacity.contributionRoom(organizationId)) + " 円)以下にしてください。"));
             } else if (value.compareTo(contribution.requestedAmount()) == 0) {
-                // UC-018 BR-011: A participant whose amount is not changed keeps its confirmed contribution.
-                total = total.add(contribution.answeredAmount());
+                // UC-018 BR-011: The same amount as now is not a change. An unchanged participant counts with its
+                // confirmed contribution, or with its requested amount while its answer is not confirmed.
+                total = total.add(contribution.confirmed() ? contribution.answeredAmount() : contribution.requestedAmount());
             } else if (contribution.requestRevision() >= MAX_REQUEST_REVISION) {
                 errors.add(new FieldError(field(organizationId), "この参加金融機関の依頼額は、これ以上指定し直せません。"));
             } else {
@@ -184,10 +208,11 @@ public record DrawdownAnswers(
                 total = total.add(value);
             }
         }
-        // UC-018 BR-011: Unchanged confirmed amounts plus the new requested amounts equal the amount drawn.
+        // UC-018 BR-011: The unchanged amounts plus the new requested amounts equal the amount drawn.
         if (errors.isEmpty() && total.compareTo(terms.amount()) != 0) {
-            errors.add(new FieldError("contributions", "依頼額を変えない参加金融機関の確定した拠出額と、指定し直した"
-                    + "依頼額の合計(" + yen(total) + " 円)を、引き出す額(" + yen(terms.amount()) + " 円)に合わせてください。"));
+            errors.add(new FieldError("contributions", "依頼額を変えない参加金融機関の拠出額(回答が確定していなければ"
+                    + "依頼額)と、指定し直した依頼額の合計(" + yen(total) + " 円)を、引き出す額(" + yen(terms.amount())
+                    + " 円)に合わせてください。"));
         }
         if (!errors.isEmpty()) {
             throw new InvalidInputException(errors);
@@ -203,9 +228,13 @@ public record DrawdownAnswers(
             case DRAWDOWN_EXECUTED -> "ドローダウンは実行済みのため、依頼額を指定し直せません。";
             case DRAWDOWN_CANCELLED -> "ドローダウンは取り消されたため、依頼額を指定し直せません。";
             case PAST_DRAWDOWN_DATE -> "実行日を過ぎたため、依頼額を指定し直せません。取り消すだけです。";
-            case UNCONFIRMED_ANSWERS -> "拠出の回答が確定していない参加金融機関があるため、まだ依頼額を指定し直せません。";
+            case DRAWDOWN_DATE_NOT_BUSINESS_DAY -> "実行日が銀行営業日でなくなったため、依頼額を指定し直せません。"
+                    + "取り消すだけです。";
+            case UNCONFIRMED_ANSWERS -> "拠出の回答が確定していない参加金融機関の回答の稟議が、否決も差し戻しもされて"
+                    + "いないため、まだ依頼額を指定し直せません。";
             case AMOUNT_MISMATCH -> throw new IllegalStateException("A mismatching total can be specified again");
-            case BEFORE_DRAWDOWN_DATE -> "確定した拠出額の合計が引き出す額に等しいため、依頼額を指定し直す必要はありません。";
+            case SCHEDULE_NOT_POSSIBLE, BEFORE_DRAWDOWN_DATE ->
+                    "確定した拠出額の合計が引き出す額に等しいため、依頼額を指定し直す必要はありません。";
         };
     }
 

@@ -1,6 +1,7 @@
 package com.example.syndicateloan.workflow;
 
 import com.example.syndicateloan.organization.ActingUser;
+import java.util.Optional;
 
 /**
  * 稟議の公開 API(ADR-002)。業務のユースケースが、稟議の中身を決めて呼ぶ。
@@ -61,4 +62,11 @@ public interface ApprovalRequests {
      * @throws ApprovalConcurrentChangeException  UC-029 A6
      */
     SubmittedApproval redraft(Redraft redraft, ActingUser drafter);
+
+    /**
+     * 利用組織の、稟議の種類と対象の最後の稟議の状態。判断の途中か差し戻された稟議があればその状態、なければ最後に
+     * 承認か否決された稟議の状態。稟議がなければ空。業務が、自分の対象の稟議が止まっていないか(否決か差し戻し)を
+     * 知るのに使う。利用者を問わないので、業務が利用者に示すものを決める。
+     */
+    Optional<ApprovalStatus> latestStatus(long organizationId, String subjectType, String subjectRef);
 }
