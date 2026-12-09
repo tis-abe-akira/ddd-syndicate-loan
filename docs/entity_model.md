@@ -437,7 +437,7 @@ erDiagram
 
 - 元本の残高は、LOAN_SHARE の amount の合計とし、別の列に持たない。
 - 元本の残高は、ファシリティのコミットメント額を超えない。
-- 初めての入金で ACTIVE になり、元本の残高が 0 になったら COMPLETED になる。
+- 初めてのドローダウンの実行で ACTIVE になり、元本の残高が 0 になったら COMPLETED になる。
 - COMPLETED のローンにドローダウンを実行して元本の残高が 0 より大きくなったら、ACTIVE に戻る。
 
 ### LOAN_SHARE
