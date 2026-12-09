@@ -11,6 +11,7 @@ import java.util.Objects;
  * @param id                 ファシリティ
  * @param dealId             組成元の融資案件
  * @param leadOrganizationId 融資案件のリード銀行
+ * @param borrowerOrganizationId 融資案件の借り手(UC-018 step 7: 実行のお知らせを届ける)
  * @param currency           通貨
  * @param fixed              組成の稟議が承認され、FIXED になっている
  * @param startDate          引き出せる期間の初日
@@ -21,6 +22,7 @@ public record FacilityForDrawdown(
         long id,
         long dealId,
         long leadOrganizationId,
+        long borrowerOrganizationId,
         String currency,
         boolean fixed,
         LocalDate startDate,

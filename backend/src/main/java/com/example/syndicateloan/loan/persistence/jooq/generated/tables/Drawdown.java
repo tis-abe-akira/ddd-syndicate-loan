@@ -8,6 +8,7 @@ import com.example.syndicateloan.loan.persistence.jooq.generated.Indexes;
 import com.example.syndicateloan.loan.persistence.jooq.generated.Keys;
 import com.example.syndicateloan.loan.persistence.jooq.generated.Loan;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.DrawdownContribution.DrawdownContributionPath;
+import com.example.syndicateloan.loan.persistence.jooq.generated.tables.RepaymentScheduleItem.RepaymentScheduleItemPath;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.records.DrawdownRecord;
 
 import java.math.BigDecimal;
@@ -217,6 +218,19 @@ public class Drawdown extends TableImpl<DrawdownRecord> {
             _drawdownContribution = new DrawdownContributionPath(this, null, Keys.DRAWDOWN_CONTRIBUTION__DRAWDOWN_CONTRIBUTION_DRAWDOWN_ID_FK.getInverseKey());
 
         return _drawdownContribution;
+    }
+
+    private transient RepaymentScheduleItemPath _repaymentScheduleItem;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>loan.repayment_schedule_item</code> table
+     */
+    public RepaymentScheduleItemPath repaymentScheduleItem() {
+        if (_repaymentScheduleItem == null)
+            _repaymentScheduleItem = new RepaymentScheduleItemPath(this, null, Keys.REPAYMENT_SCHEDULE_ITEM__REPAYMENT_SCHEDULE_ITEM_DRAWDOWN_ID_FK.getInverseKey());
+
+        return _repaymentScheduleItem;
     }
 
     @Override

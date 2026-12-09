@@ -25,4 +25,9 @@ public class Sequences {
      * The sequence <code>loan.loan_seq</code>
      */
     public static final Sequence<Long> LOAN_SEQ = Internal.createSequence("loan_seq", Loan.LOAN, DSL.comment(""), SQLDataType.BIGINT.nullable(false), null, null, null, null, false, null);
+
+    /**
+     * The sequence <code>loan.repayment_schedule_item_seq</code>
+     */
+    public static final Sequence<Long> REPAYMENT_SCHEDULE_ITEM_SEQ = Internal.createSequence("repayment_schedule_item_seq", Loan.LOAN, DSL.comment(""), SQLDataType.BIGINT.nullable(false), null, null, null, null, false, null);
 }

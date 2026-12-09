@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ApiError } from '../api/client'
 import { drawdownView, requestedDrawdown } from '../test/drawdown'
+import { renderWithRouter } from '../test/router'
 import { DrawdownRequest } from './DrawdownRequest'
 
 type Props = Parameters<typeof DrawdownRequest>[0]
@@ -104,15 +105,20 @@ describe('DrawdownRequest', () => {
     expect(onSubmit).toHaveBeenCalledWith({ ...terms, contributions: null })
   })
 
-  it('shows the requested drawdown and that no new request is possible until it is executed or cancelled (A2)', () => {
+  it('shows the requested drawdown and that no new request is possible until it is executed or cancelled (A2)', async () => {
     const existing = requestedDrawdown()
-    renderRequest({ view: drawdownView({ blockedReason: 'DRAWDOWN_REQUESTED', requestedDrawdown: existing }) })
+    // The requested drawdown links to its execution (UC-018), so it renders inside a router.
+    await renderWithRouter(
+      <DrawdownRequest {...defaults()} view={drawdownView({ blockedReason: 'DRAWDOWN_REQUESTED', requestedDrawdown: existing })} />,
+    )
     const notice = screen.getByRole('status')
     expect(notice).toHaveTextContent('依頼中のドローダウンがあります。それを実行するか取り消すまで、新しい依頼はできません。')
     expect(notice).toHaveTextContent('10,000,000 円')
     expect(notice).toHaveTextContent('実行日 2026年12月14日')
     expect(within(notice).getByRole('row', { name: /みなと信託銀行/ })).toHaveTextContent('5,000,000 円')
     expect(screen.queryByRole('button', { name: '依頼を確定する' })).not.toBeInTheDocument()
+    // UC-018 step 1: the lead goes on to execute or cancel it.
+    expect(screen.getByRole('link', { name: 'ドローダウンの実行を開く' })).toHaveAttribute('href', '/drawdowns/1/execution')
   })
 
   it('shows that a facility that is not fixed cannot be drawn from, with no form (precondition)', () => {

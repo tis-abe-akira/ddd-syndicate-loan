@@ -320,3 +320,10 @@ a.text-link,
 .field-row > .field > .field-label { align-self: end; }
 
 .approval-body { height: 96px; resize: vertical; }
+
+/*
+ * UC-018 step 8: a participant's part of the loan's share pie, beside its figures. One hue on a recessive track
+ * (the figures carry the values; the bar only shows the split at a glance).
+ */
+.share-bar { width: 120px; height: 8px; background: var(--color-hairline-soft); border-radius: var(--rounded-xs); overflow: hidden; }
+.share-bar-fill { height: 100%; background: var(--color-muted); border-radius: var(--rounded-xs); }

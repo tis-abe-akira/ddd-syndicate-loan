@@ -40,7 +40,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  *   <li>各テストはトランザクションの中で動き、終わるとロールバックする。</li>
  *   <li>業務の「今日」は 2026-12-01(日本時間)に固定する。</li>
  *   <li>拒否の文言は仕様が定めていないので検証しない。Problem Details の type と、直すべき項目(field)を検証する。</li>
- *   <li>リード銀行による依頼額の指定し直し(UC-018)とドローダウンの取消しは未実装のため、行を直接書き換えて再現する。</li>
+ *   <li>リード銀行による依頼額の指定し直しとドローダウンの取消し(UC-018)は、行を直接書き換えて再現する。UC-018 の
+ *       API は、確定した拠出額の合計が合わないときだけ指定し直せるため、回答の稟議の途中の版の変化をここでは作れない。
+ *       書き換えは UC-018 の実装と同じにする(依頼額の版を1進め、回答を未回答に戻し、稟議から外し、ドローダウンの
+ *       版を進める)。</li>
  * </ul>
  */
 @SpringBootTest
@@ -295,6 +298,51 @@ class UC017AnswerDrawdownContributionApiTest {
     }
 
     @Test
+    @UseCase(id = "UC-017", businessRules = {"BR-003"})
+    void the_last_confirmed_answer_tells_the_lead_bank_that_the_answers_are_complete() {
+        confirmedAsAccepted(REQUESTED, B);
+        confirmedAsAccepted(REQUESTED, LEAD);
+        long requestId = submitted(REQUESTED, A_USER, "ACCEPTED", "6000000");
+
+        decide(requestId, A_MANAGER, "APPROVE");
+
+        // すべての参加金融機関の回答が確定したら、リード銀行の担当者に、回答がそろったことも届く(無効な利用者を除く)
+        assertThat(answersCompleteNotices(REQUESTED)).containsExactlyInAnyOrder(LEAD_USER, LEAD_MANAGER);
+        // 確定したことのお知らせも、これまでどおり届く
+        assertThat(confirmationNotices(REQUESTED)).containsExactlyInAnyOrder(LEAD_USER, LEAD_MANAGER);
+        // お知らせを開くと、ドローダウンの実行の画面に移る(UC-018)
+        assertThat(mvc.get().uri("/api/drawdowns/{id}/execution", REQUESTED)
+                .header("X-Acting-User", String.valueOf(LEAD_USER))
+                .exchange()).bodyJson().extractingPath("$.contributions[*].answer").asArray()
+                .containsOnly("ACCEPTED");
+    }
+
+    @Test
+    @UseCase(id = "UC-017", businessRules = {"BR-003"})
+    void the_answers_are_not_complete_while_another_participant_has_not_answered() {
+        confirmedAsAccepted(REQUESTED, B);
+        long requestId = submitted(REQUESTED, A_USER, "ACCEPTED", "6000000");
+
+        decide(requestId, A_MANAGER, "APPROVE");
+
+        // リード銀行の回答が未回答のまま: 確定したことだけが届き、回答がそろったことは届かない
+        assertThat(confirmationNotices(REQUESTED)).containsExactlyInAnyOrder(LEAD_USER, LEAD_MANAGER);
+        assertThat(answersCompleteNotices(REQUESTED)).isEmpty();
+    }
+
+    @Test
+    @UseCase(id = "UC-017", businessRules = {"BR-003"})
+    void a_rejected_last_answer_does_not_complete_the_answers() {
+        confirmedAsAccepted(REQUESTED, B);
+        confirmedAsAccepted(REQUESTED, LEAD);
+        long requestId = submitted(REQUESTED, A_USER, "ACCEPTED", "6000000");
+
+        decide(requestId, A_MANAGER, "REJECT");
+
+        assertThat(answersCompleteNotices(REQUESTED)).isEmpty();
+    }
+
+    @Test
     @UseCase(id = "UC-017", scenario = "A5: 回答の稟議を出し直せない", businessRules = {"BR-003"})
     void a_rejected_answer_stays_pending_and_cannot_be_drafted_again_unchanged() {
         Map<Long, List<String>> othersBefore = contributionsExcept(REQUESTED, A);
@@ -331,7 +379,7 @@ class UC017AnswerDrawdownContributionApiTest {
     @UseCase(id = "UC-017", businessRules = {"BR-003"})
     void an_approval_after_the_drawdown_was_executed_does_not_confirm_the_answer() {
         long requestId = submitted(REQUESTED, A_USER, "ACCEPTED", "6000000");
-        // リード銀行がドローダウンを実行した(UC-018。未実装のため行を書き換える)
+        // リード銀行がドローダウンを実行した(UC-018。クラスの説明のとおり行を書き換える)
         jdbc.update("update loan.drawdown set status = 'EXECUTED', executed_at = timestamp '2026-12-15 10:00:00', version = version + 1 where id = ?", REQUESTED);
 
         decide(requestId, A_MANAGER, "APPROVE");
@@ -346,7 +394,7 @@ class UC017AnswerDrawdownContributionApiTest {
     @UseCase(id = "UC-017", businessRules = {"BR-003"})
     void an_approval_after_the_drawdown_was_cancelled_does_not_confirm_the_answer() {
         long requestId = submitted(REQUESTED, A_USER, "ACCEPTED", "6000000");
-        // リード銀行がドローダウンを取り消した(UC-018。未実装のため行を書き換える)
+        // リード銀行がドローダウンを取り消した(UC-018。クラスの説明のとおり行を書き換える)
         jdbc.update("update loan.drawdown set status = 'CANCELLED', version = version + 1 where id = ?", REQUESTED);
 
         decide(requestId, A_MANAGER, "APPROVE");
@@ -374,7 +422,7 @@ class UC017AnswerDrawdownContributionApiTest {
     @UseCase(id = "UC-017", businessRules = {"BR-004", "BR-005"})
     void a_new_requested_amount_is_answered_while_the_old_answer_is_in_approval_and_the_old_approval_confirms_nothing() {
         long oldRequest = submitted(REQUESTED, A_USER, "ACCEPTED", "6000000");
-        // リード銀行が依頼額を指定し直した(UC-018。未実装のため行を書き換える): A 600万 → 700万、リード 500万 → 400万。
+        // リード銀行が依頼額を指定し直した(UC-018。クラスの説明のとおり行を書き換える): A 600万 → 700万、リード 500万 → 400万。
         // A の回答は未回答に戻り、新しい依頼額に対して回答し直す(BR-005)
         respecify(A, "7000000", 2);
         respecify(LEAD, "4000000", 2);
@@ -756,7 +804,10 @@ class UC017AnswerDrawdownContributionApiTest {
                 .exchange()).hasStatusOk();
     }
 
-    /** リード銀行が依頼額を指定し直した後の拠出(UC-018 は未実装)。回答は未回答に戻り、稟議から外れる。 */
+    /**
+     * リード銀行が依頼額を指定し直した後の拠出(UC-018 A2)。UC-018 の実装と同じく、回答は未回答に戻り、稟議から外れ、
+     * ドローダウンの版が進む。
+     */
     private void respecify(long organizationId, String requestedAmount, int revision) {
         jdbc.update("""
                 update loan.drawdown_contribution
@@ -764,6 +815,15 @@ class UC017AnswerDrawdownContributionApiTest {
                     approval_request_id = null
                 where drawdown_id = ? and organization_id = ?
                 """, new BigDecimal(requestedAmount), revision, REQUESTED, organizationId);
+        jdbc.update("update loan.drawdown set version = version + 1 where id = ?", REQUESTED);
+    }
+
+    /** ほかの参加金融機関の回答が、応諾で確定している(回答の稟議の承認は済んでいる)。 */
+    private void confirmedAsAccepted(long drawdownId, long organizationId) {
+        jdbc.update("""
+                update loan.drawdown_contribution set answer = 'ACCEPTED', answered_amount = requested_amount
+                where drawdown_id = ? and organization_id = ?
+                """, drawdownId, organizationId);
     }
 
     private static String quoted(String value) {
@@ -870,6 +930,12 @@ class UC017AnswerDrawdownContributionApiTest {
 
     private void assertNoAnswerRequest(long drawdownId, long organizationId) {
         assertThat(answerRequests(drawdownId, organizationId)).isEmpty();
+    }
+
+    /** BR-003: 回答がそろったお知らせ(ドローダウンの実行の画面に移る、UC-018)を受け取った利用者。 */
+    private List<Long> answersCompleteNotices(long drawdownId) {
+        return jdbc.queryForList("select recipient_id from notification.notice where subject_ref = ?", Long.class,
+                "drawdown-execution:" + drawdownId);
     }
 
     /** BR-003: 回答の確定で、ドローダウンについてのお知らせを受け取った利用者。 */

@@ -40,6 +40,12 @@ export type ContributionAnswerRequest = Schemas['ContributionAnswerRequest']
 export type ContributionApprovalProposal = Schemas['ContributionApprovalProposalResponse']
 export type ContributionApprovalRequest = Schemas['ContributionApprovalRequest']
 export type ContributionApprovalResponse = Schemas['ContributionApprovalResponse']
+export type DrawdownExecutionView = Schemas['DrawdownExecutionView']
+export type AnsweredContribution = Schemas['AnsweredContribution']
+export type ExecutionBlockedReason = NonNullable<DrawdownExecutionView['blockedReason']>
+export type DrawdownExecutionRequest = Schemas['DrawdownExecutionRequest']
+export type DrawdownCancellationRequest = Schemas['DrawdownCancellationRequest']
+export type RespecificationRequest = Schemas['RespecificationRequest']
 
 /** A field the backend asks to correct (UC-015 A5). */
 export type FieldError = { field: string; message: string }
@@ -136,6 +142,20 @@ export const api = {
     }),
   submitContributionApproval: (drawdownId: number, body: ContributionApprovalRequest) =>
     request<ContributionApprovalResponse>(`/api/drawdowns/${drawdownId}/contribution/approval-request`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  // UC-018
+  drawdownExecution: (drawdownId: number) => request<DrawdownExecutionView>(`/api/drawdowns/${drawdownId}/execution`),
+  executeDrawdown: (drawdownId: number, body: DrawdownExecutionRequest) =>
+    request<DrawdownExecutionView>(`/api/drawdowns/${drawdownId}/execution`, { method: 'POST', body: JSON.stringify(body) }),
+  cancelDrawdown: (drawdownId: number, body: DrawdownCancellationRequest) =>
+    request<DrawdownExecutionView>(`/api/drawdowns/${drawdownId}/cancellation`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  respecifyDrawdown: (drawdownId: number, body: RespecificationRequest) =>
+    request<DrawdownExecutionView>(`/api/drawdowns/${drawdownId}/respecification`, {
       method: 'POST',
       body: JSON.stringify(body),
     }),

@@ -46,6 +46,17 @@ public record SharePie(Map<Long, BigDecimal> shares) {
     }
 
     /**
+     * 参加金融機関ごとに持分を足したシェアパイ(ADR-001: ドローダウンの拠出をローンの持分に足す)。
+     * 並びはこのシェアパイの参加金融機関、続けて other にだけある参加金融機関。
+     */
+    public SharePie plus(SharePie other) {
+        Objects.requireNonNull(other, "other");
+        Map<Long, BigDecimal> sum = new LinkedHashMap<>(shares);
+        other.shares.forEach((organizationId, amount) -> sum.merge(organizationId, amount, BigDecimal::add));
+        return new SharePie(sum);
+    }
+
+    /**
      * 金額を持分で按分した配分(UC-016 BR-005)。配分の合計は金額に1円の差もなく等しい(NFR-001)。
      *
      * @param amount            按分する金額(円単位の整数、0円以上)

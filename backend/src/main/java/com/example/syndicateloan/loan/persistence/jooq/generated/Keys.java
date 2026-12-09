@@ -8,10 +8,12 @@ import com.example.syndicateloan.loan.persistence.jooq.generated.tables.Drawdown
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.DrawdownContribution;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.Loan;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.LoanShare;
+import com.example.syndicateloan.loan.persistence.jooq.generated.tables.RepaymentScheduleItem;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.records.DrawdownContributionRecord;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.records.DrawdownRecord;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.records.LoanRecord;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.records.LoanShareRecord;
+import com.example.syndicateloan.loan.persistence.jooq.generated.tables.records.RepaymentScheduleItemRecord;
 
 import org.jooq.ForeignKey;
 import org.jooq.TableField;
@@ -37,6 +39,8 @@ public class Keys {
     public static final UniqueKey<LoanRecord> LOAN_FACILITY_ID_UK = Internal.createUniqueKey(Loan.LOAN_, DSL.name("loan_facility_id_uk"), new TableField[] { Loan.LOAN_.FACILITY_ID }, true);
     public static final UniqueKey<LoanRecord> LOAN_PKEY = Internal.createUniqueKey(Loan.LOAN_, DSL.name("loan_pkey"), new TableField[] { Loan.LOAN_.ID }, true);
     public static final UniqueKey<LoanShareRecord> LOAN_SHARE_PK = Internal.createUniqueKey(LoanShare.LOAN_SHARE, DSL.name("loan_share_pk"), new TableField[] { LoanShare.LOAN_SHARE.LOAN_ID, LoanShare.LOAN_SHARE.ORGANIZATION_ID }, true);
+    public static final UniqueKey<RepaymentScheduleItemRecord> REPAYMENT_SCHEDULE_ITEM_DRAWDOWN_ID_INSTALLMENT_NO_UK = Internal.createUniqueKey(RepaymentScheduleItem.REPAYMENT_SCHEDULE_ITEM, DSL.name("repayment_schedule_item_drawdown_id_installment_no_uk"), new TableField[] { RepaymentScheduleItem.REPAYMENT_SCHEDULE_ITEM.DRAWDOWN_ID, RepaymentScheduleItem.REPAYMENT_SCHEDULE_ITEM.INSTALLMENT_NO }, true);
+    public static final UniqueKey<RepaymentScheduleItemRecord> REPAYMENT_SCHEDULE_ITEM_PKEY = Internal.createUniqueKey(RepaymentScheduleItem.REPAYMENT_SCHEDULE_ITEM, DSL.name("repayment_schedule_item_pkey"), new TableField[] { RepaymentScheduleItem.REPAYMENT_SCHEDULE_ITEM.ID }, true);
 
     // -------------------------------------------------------------------------
     // FOREIGN KEY definitions
@@ -44,4 +48,5 @@ public class Keys {
 
     public static final ForeignKey<DrawdownContributionRecord, DrawdownRecord> DRAWDOWN_CONTRIBUTION__DRAWDOWN_CONTRIBUTION_DRAWDOWN_ID_FK = Internal.createForeignKey(DrawdownContribution.DRAWDOWN_CONTRIBUTION, DSL.name("drawdown_contribution_drawdown_id_fk"), new TableField[] { DrawdownContribution.DRAWDOWN_CONTRIBUTION.DRAWDOWN_ID }, Keys.DRAWDOWN_PKEY, new TableField[] { Drawdown.DRAWDOWN.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<LoanShareRecord, LoanRecord> LOAN_SHARE__LOAN_SHARE_LOAN_ID_FK = Internal.createForeignKey(LoanShare.LOAN_SHARE, DSL.name("loan_share_loan_id_fk"), new TableField[] { LoanShare.LOAN_SHARE.LOAN_ID }, Keys.LOAN_PKEY, new TableField[] { Loan.LOAN_.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<RepaymentScheduleItemRecord, DrawdownRecord> REPAYMENT_SCHEDULE_ITEM__REPAYMENT_SCHEDULE_ITEM_DRAWDOWN_ID_FK = Internal.createForeignKey(RepaymentScheduleItem.REPAYMENT_SCHEDULE_ITEM, DSL.name("repayment_schedule_item_drawdown_id_fk"), new TableField[] { RepaymentScheduleItem.REPAYMENT_SCHEDULE_ITEM.DRAWDOWN_ID }, Keys.DRAWDOWN_PKEY, new TableField[] { Drawdown.DRAWDOWN.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
 }

@@ -2,15 +2,19 @@ package com.example.syndicateloan.loan.persistence;
 
 import static com.example.syndicateloan.loan.persistence.jooq.generated.Tables.DRAWDOWN;
 import static com.example.syndicateloan.loan.persistence.jooq.generated.Tables.DRAWDOWN_CONTRIBUTION;
+import static com.example.syndicateloan.loan.persistence.jooq.generated.Tables.REPAYMENT_SCHEDULE_ITEM;
 
 import com.example.syndicateloan.loan.domain.ContributionAnswer;
 import com.example.syndicateloan.loan.domain.ContributionRequest;
 import com.example.syndicateloan.loan.domain.Drawdown;
+import com.example.syndicateloan.loan.domain.DrawdownAnswers;
 import com.example.syndicateloan.loan.domain.DrawdownContribution;
 import com.example.syndicateloan.loan.domain.DrawdownRepository;
 import com.example.syndicateloan.loan.domain.DrawdownStatus;
 import com.example.syndicateloan.loan.domain.DrawdownTerms;
 import com.example.syndicateloan.loan.domain.RepaymentMethod;
+import com.example.syndicateloan.loan.domain.RepaymentSchedule;
+import com.example.syndicateloan.loan.domain.RepaymentSchedule.Installment;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.records.DrawdownContributionRecord;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.records.DrawdownRecord;
 import com.example.syndicateloan.shared.ConcurrentChangeException;
@@ -109,9 +113,10 @@ public class JooqDrawdownRepository implements DrawdownRepository {
     @Override
     @Transactional
     public Optional<ContributionRequest> lockContributionRequest(long drawdownId, long organizationId) {
-        // The drawdown's status is shared-locked, so that it cannot be cancelled or executed meanwhile
-        // (UC-017 BR-003); the participant's contribution is locked for the update.
-        ctx.select(DRAWDOWN.ID).from(DRAWDOWN).where(DRAWDOWN.ID.eq(drawdownId)).forShare().fetch();
+        // The drawdown is locked, so that it is not cancelled, specified again or executed meanwhile
+        // (UC-017 BR-003), and so that the answers to one drawdown are confirmed one after another: the last one
+        // sees every other answer confirmed (UC-017 BR-003, the notice that the answers are complete).
+        ctx.select(DRAWDOWN.ID).from(DRAWDOWN).where(DRAWDOWN.ID.eq(drawdownId)).forNoKeyUpdate().fetch();
         return contributionRequests(DRAWDOWN_CONTRIBUTION.DRAWDOWN_ID.eq(drawdownId)
                 .and(DRAWDOWN_CONTRIBUTION.ORGANIZATION_ID.eq(organizationId)))
                 .forUpdate().of(DRAWDOWN_CONTRIBUTION)
@@ -131,6 +136,101 @@ public class JooqDrawdownRepository implements DrawdownRepository {
                 .execute();
     }
 
+    @Override
+    @Transactional
+    public void confirmContribution(DrawdownContribution contribution) {
+        updateContribution(contribution);
+        ctx.update(DRAWDOWN)
+                .set(DRAWDOWN.VERSION, DRAWDOWN.VERSION.plus(1))
+                .where(DRAWDOWN.ID.eq(contribution.drawdownId()))
+                .execute();
+    }
+
+    @Override
+    public Optional<DrawdownAnswers> findAnswers(long drawdownId) {
+        return ctx.selectFrom(DRAWDOWN).where(DRAWDOWN.ID.eq(drawdownId)).fetchOptional().map(this::answers);
+    }
+
+    @Override
+    @Transactional
+    public Optional<DrawdownAnswers> lockAnswers(long drawdownId) {
+        // The contributions change only under this lock (lockContributionRequest takes it too).
+        return ctx.selectFrom(DRAWDOWN).where(DRAWDOWN.ID.eq(drawdownId)).forNoKeyUpdate().fetchOptional()
+                .map(this::answers);
+    }
+
+    @Override
+    @Transactional
+    public void updateStatus(DrawdownAnswers drawdown) {
+        int updated = ctx.update(DRAWDOWN)
+                .set(DRAWDOWN.STATUS, drawdown.status().name())
+                .set(DRAWDOWN.EXECUTED_AT, drawdown.executedAt())
+                .set(DRAWDOWN.VERSION, DRAWDOWN.VERSION.plus(1))
+                .where(DRAWDOWN.ID.eq(drawdown.id()))
+                // UC-018 A7 (NFR-003): the drawdown has not changed since it was read.
+                .and(DRAWDOWN.VERSION.eq(drawdown.version()))
+                .execute();
+        if (updated == 0) {
+            throw new ConcurrentChangeException("ドローダウンが、別の操作で変わりました。");
+        }
+    }
+
+    @Override
+    @Transactional
+    public void respecify(DrawdownAnswers drawdown, List<DrawdownContribution> changed) {
+        int updated = ctx.update(DRAWDOWN)
+                .set(DRAWDOWN.VERSION, DRAWDOWN.VERSION.plus(1))
+                .where(DRAWDOWN.ID.eq(drawdown.id()))
+                // NFR-003: the drawdown has not changed since it was read.
+                .and(DRAWDOWN.VERSION.eq(drawdown.version()))
+                .execute();
+        if (updated == 0) {
+            throw new ConcurrentChangeException("ドローダウンが、別の操作で変わりました。");
+        }
+        for (DrawdownContribution contribution : changed) {
+            ctx.update(DRAWDOWN_CONTRIBUTION)
+                    .set(DRAWDOWN_CONTRIBUTION.REQUESTED_AMOUNT, contribution.requestedAmount().longValueExact())
+                    .set(DRAWDOWN_CONTRIBUTION.REQUEST_REVISION, contribution.requestRevision())
+                    .set(DRAWDOWN_CONTRIBUTION.ANSWER, contribution.answer().name())
+                    .set(DRAWDOWN_CONTRIBUTION.ANSWERED_AMOUNT, (Long) null)
+                    .set(DRAWDOWN_CONTRIBUTION.APPROVAL_REQUEST_ID, (Long) null)
+                    .where(DRAWDOWN_CONTRIBUTION.DRAWDOWN_ID.eq(contribution.drawdownId()))
+                    .and(DRAWDOWN_CONTRIBUTION.ORGANIZATION_ID.eq(contribution.organizationId()))
+                    .execute();
+        }
+    }
+
+    @Override
+    @Transactional
+    public void insertSchedule(long drawdownId, RepaymentSchedule schedule) {
+        var insert = ctx.insertInto(REPAYMENT_SCHEDULE_ITEM,
+                REPAYMENT_SCHEDULE_ITEM.DRAWDOWN_ID, REPAYMENT_SCHEDULE_ITEM.INSTALLMENT_NO,
+                REPAYMENT_SCHEDULE_ITEM.DUE_DATE, REPAYMENT_SCHEDULE_ITEM.PRINCIPAL, REPAYMENT_SCHEDULE_ITEM.INTEREST);
+        for (Installment installment : schedule.installments()) {
+            insert = insert.values(drawdownId, installment.installmentNo(), installment.dueDate(),
+                    installment.principal().longValueExact(), installment.interest().longValueExact());
+        }
+        insert.execute();
+    }
+
+    @Override
+    public RepaymentSchedule findSchedule(long drawdownId) {
+        return new RepaymentSchedule(ctx.selectFrom(REPAYMENT_SCHEDULE_ITEM)
+                .where(REPAYMENT_SCHEDULE_ITEM.DRAWDOWN_ID.eq(drawdownId))
+                .orderBy(REPAYMENT_SCHEDULE_ITEM.INSTALLMENT_NO)
+                .fetch(row -> new Installment(row.getInstallmentNo(), row.getDueDate(),
+                        BigDecimal.valueOf(row.getPrincipal()), BigDecimal.valueOf(row.getInterest()))));
+    }
+
+    private DrawdownAnswers answers(DrawdownRecord row) {
+        List<DrawdownContribution> contributions = ctx.selectFrom(DRAWDOWN_CONTRIBUTION)
+                .where(DRAWDOWN_CONTRIBUTION.DRAWDOWN_ID.eq(row.getId()))
+                .orderBy(DRAWDOWN_CONTRIBUTION.ORGANIZATION_ID)
+                .fetch(JooqDrawdownRepository::contribution);
+        return new DrawdownAnswers(row.getId(), row.getFacilityId(), terms(row), DrawdownStatus.valueOf(row.getStatus()),
+                row.getExecutedAt(), row.getVersion(), contributions);
+    }
+
     private SelectConditionStep<Record> contributionRequests(Condition condition) {
         return ctx.select(DRAWDOWN.fields()).select(DRAWDOWN_CONTRIBUTION.fields())
                 .from(DRAWDOWN_CONTRIBUTION)
@@ -146,15 +246,18 @@ public class JooqDrawdownRepository implements DrawdownRepository {
                 drawdown.getFacilityId(),
                 terms(drawdown),
                 DrawdownStatus.valueOf(drawdown.getStatus()),
-                new DrawdownContribution(
-                        contribution.getDrawdownId(),
-                        contribution.getOrganizationId(),
-                        BigDecimal.valueOf(contribution.getRequestedAmount()),
-                        ContributionAnswer.valueOf(contribution.getAnswer()),
-                        contribution.getAnsweredAmount() == null ? null
-                                : BigDecimal.valueOf(contribution.getAnsweredAmount()),
-                        contribution.getRequestRevision(),
-                        contribution.getApprovalRequestId()));
+                contribution(contribution));
+    }
+
+    private static DrawdownContribution contribution(DrawdownContributionRecord contribution) {
+        return new DrawdownContribution(
+                contribution.getDrawdownId(),
+                contribution.getOrganizationId(),
+                BigDecimal.valueOf(contribution.getRequestedAmount()),
+                ContributionAnswer.valueOf(contribution.getAnswer()),
+                contribution.getAnsweredAmount() == null ? null : BigDecimal.valueOf(contribution.getAnsweredAmount()),
+                contribution.getRequestRevision(),
+                contribution.getApprovalRequestId());
     }
 
     private static DrawdownTerms terms(DrawdownRecord row) {

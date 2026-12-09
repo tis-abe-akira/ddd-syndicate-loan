@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError, type BaseRate, type DrawdownRequest as DrawdownRequestBody, type DrawdownRequestView, type DrawdownResponse } from '../api/client'
 import {
@@ -82,7 +83,21 @@ export function DrawdownRequest({
         <p className="title-md" style={{ margin: 0 }}>
           依頼中のドローダウンがあります。それを実行するか取り消すまで、新しい依頼はできません。
         </p>
-        {view.requestedDrawdown && <DrawdownSummary drawdown={view.requestedDrawdown} />}
+        {view.requestedDrawdown && (
+          <>
+            <DrawdownSummary drawdown={view.requestedDrawdown} />
+            {/* UC-018 step 1: the lead executes or cancels the requested drawdown. */}
+            <div className="row">
+              <Link
+                to="/drawdowns/$drawdownId/execution"
+                params={{ drawdownId: view.requestedDrawdown.id }}
+                className="button button-primary"
+              >
+                ドローダウンの実行を開く
+              </Link>
+            </div>
+          </>
+        )}
       </div>
     )
   }

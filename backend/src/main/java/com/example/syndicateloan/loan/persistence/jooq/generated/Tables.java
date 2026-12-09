@@ -8,6 +8,7 @@ import com.example.syndicateloan.loan.persistence.jooq.generated.tables.Drawdown
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.DrawdownContribution;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.Loan;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.LoanShare;
+import com.example.syndicateloan.loan.persistence.jooq.generated.tables.RepaymentScheduleItem;
 
 
 /**
@@ -35,4 +36,9 @@ public class Tables {
      * The table <code>loan.loan_share</code>.
      */
     public static final LoanShare LOAN_SHARE = LoanShare.LOAN_SHARE;
+
+    /**
+     * The table <code>loan.repayment_schedule_item</code>.
+     */
+    public static final RepaymentScheduleItem REPAYMENT_SCHEDULE_ITEM = RepaymentScheduleItem.REPAYMENT_SCHEDULE_ITEM;
 }
