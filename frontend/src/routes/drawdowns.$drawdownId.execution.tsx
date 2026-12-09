@@ -51,7 +51,8 @@ function DrawdownExecutionPage() {
   })
   const respecify = useMutation({
     mutationFn: (body: RespecificationRequest) => api.respecifyDrawdown(drawdownId, body),
-    onSuccess: settled('RESPECIFIED'),
+    // BR-011: the amounts requested now change nothing, and the drawdown keeps its version.
+    onSuccess: (next, body) => settled(next.version === body.version ? 'UNCHANGED' : 'RESPECIFIED')(next),
   })
   const actions = [execute, cancel, respecify]
   const start = () => {

@@ -97,7 +97,11 @@ export function NoticeBox({
   )
 }
 
-/** UC-031 step 4, A5: the kind, the message, when it arrived, and the request it is about. */
+/**
+ * UC-031 step 4, A5: the kind, the message, when it arrived, and the request it is about. A notice about nothing the
+ * user can open has no way out (BR-005), such as the borrower's notice that a drawdown was executed
+ * (repayment-schedule:{id}, UC-018 step 7): the borrower's screen of the repayment schedule (UC-008) is not built (#104).
+ */
 function OpenedNotice({ notice }: { notice: Notice }) {
   const requestId = approvalRequestIdOf(notice.subjectRef)
   const drawdownId = drawdownIdOf(notice.subjectRef)

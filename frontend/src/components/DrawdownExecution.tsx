@@ -14,14 +14,18 @@ import { formatDate, formatDateTime, formatPercent, formatYen } from '../lib/for
 import { LoanSharePie } from './LoanSharePie'
 import { RepaymentScheduleTable } from './RepaymentScheduleTable'
 
-/** What this visit did last: shown once, above the drawdown as it now stands. */
-export type ExecutionOutcome = 'EXECUTED' | 'CANCELLED' | 'RESPECIFIED'
+/**
+ * What this visit did last: shown once, above the drawdown as it now stands. UNCHANGED: the amounts specified again
+ * were the amounts requested now, so nothing changed (BR-011).
+ */
+export type ExecutionOutcome = 'EXECUTED' | 'CANCELLED' | 'RESPECIFIED' | 'UNCHANGED'
 
 /**
  * UC-018 ドローダウンを実行する: each participant's confirmed contribution and their total (step 2), executing
  * (steps 3 to 7) and the loan's share pie and repayment schedule afterwards (step 8), specifying the requested amounts
- * again (A2), cancelling (A3, A5, A6), and why the drawdown cannot be executed now (A1, A4, A5). Every business rule
- * is the backend's; this component only shows its answer. Leaving without confirming changes nothing (A8).
+ * again (A1, A2), cancelling (A3, A5, A6, A10), and why the drawdown cannot be executed now (A1, A4, A5, A9, A10).
+ * Every business rule is the backend's; this component only shows its answer. Leaving without confirming changes
+ * nothing (A8).
  */
 export function DrawdownExecution({
   view,
@@ -82,7 +86,8 @@ export function DrawdownExecution({
         </div>
       )}
 
-      {requested && view.blockedReason === 'AMOUNT_MISMATCH' && !confirmingCancel && (
+      {requested && view.respecifiable && !confirmingCancel && (
+        // A1 step 2, A2 (BR-011): the backend says when the amounts may be specified again.
         <Respecify
           key={view.version}
           view={view}
@@ -106,6 +111,7 @@ export function DrawdownExecution({
             </button>
           )}
           {!confirmingCancel && (
+            // A6 before executing; the only way left in A3, A5, A9 and A10.
             <button
               type="button"
               className="button button-secondary"
@@ -124,7 +130,7 @@ export function DrawdownExecution({
       )}
 
       {requested && confirmingCancel && (
-        // A3, A5 step 2, A6: the lead confirms the cancellation.
+        // A3, A5 step 2, A6, A10 step 2: the lead confirms the cancellation.
         <div className="outline-card stack" role="group" aria-label="取り消しの確定">
           <p style={{ margin: 0 }}>
             ドローダウンを取り消すと、元に戻せません。各参加金融機関にお知らせが届きます。
@@ -180,6 +186,7 @@ function Outcome({ outcome }: { outcome: ExecutionOutcome }) {
     CANCELLED: 'ドローダウンを取り消しました。各参加金融機関にお知らせを届けました。',
     RESPECIFIED:
       '拠出の依頼額を指定し直しました。依頼額を変えた参加金融機関の回答は未回答に戻り、拠出の依頼を届けました。',
+    UNCHANGED: '依頼額を変えた参加金融機関がないため、何も変えていません。',
   }[outcome]
   return (
     <div className="dark-card" role="status">
@@ -233,7 +240,10 @@ function Contributions({ view }: { view: DrawdownExecutionView }) {
               <tr key={contribution.organizationId}>
                 <td>{contribution.organizationName}</td>
                 <td className="num">{formatYen(contribution.requestedAmount)}</td>
-                <td>{answerLabel(contribution.answer)}</td>
+                <td>
+                  {answerLabel(contribution.answer)}
+                  {contribution.approvalStalled && '(回答の稟議が否決か差し戻し)'}
+                </td>
                 <td className="num">
                   {contribution.confirmedAmount === null ? '—' : formatYen(contribution.confirmedAmount)}
                 </td>
@@ -252,7 +262,7 @@ function Contributions({ view }: { view: DrawdownExecutionView }) {
   )
 }
 
-/** A2 steps 1 to 3: the requested amounts specified again, each up to the participant's room (BR-011). */
+/** A1 step 2, A2 steps 1 to 3: the requested amounts specified again, each up to the participant's room (BR-011). */
 function Respecify({
   view,
   busy,
@@ -286,8 +296,8 @@ function Respecify({
         拠出の依頼額の指定し直し
       </h2>
       <p className="muted" style={{ margin: 0 }}>
-        依頼額を変えない参加金融機関は、確定した拠出額のまま数えます。依頼額を変えた参加金融機関の回答は未回答に戻り、
-        拠出の依頼が届きます。
+        依頼額を変えない参加金融機関は、確定した拠出額で数えます(回答が確定していなければ、今の依頼額で数えます)。
+        今の依頼額と同じ額は、変えない扱いです。依頼額を変えた参加金融機関の回答は未回答に戻り、拠出の依頼が届きます。
       </p>
       {errors.contributions && (
         // A2 step 3: the amounts as a whole, e.g. a total that is not the amount drawn.

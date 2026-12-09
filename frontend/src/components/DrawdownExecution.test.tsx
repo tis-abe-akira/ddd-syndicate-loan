@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ApiError, type DrawdownExecutionView } from '../api/client'
-import { executedView, executionView, shortView } from '../test/execution'
+import { executedView, executionView, shortView, stuckView } from '../test/execution'
 import { renderWithRouter } from '../test/router'
 import { DrawdownExecution } from './DrawdownExecution'
 
@@ -74,6 +74,32 @@ describe('DrawdownExecution', () => {
     expect(screen.queryByRole('button', { name: '実行を確定する' })).not.toBeInTheDocument()
     expect(screen.queryByRole('form', { name: '拠出の依頼額の指定し直し' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'ドローダウンを取り消す' })).toBeInTheDocument()
+  })
+
+  it('lets the lead specify the amounts again when an answer’s approval was rejected or sent back (A1 step 2, BR-011)', async () => {
+    const { onRespecify } = await renderExecution({ view: stuckView() })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '拠出の回答が確定していない参加金融機関があります: あおば生命保険。回答の稟議が否決されたか差し戻された参加金融機関があります: あおば生命保険。依頼額を指定し直すか、ドローダウンを取り消してください。',
+    )
+    expect(contributionsTable().getByRole('row', { name: /あおば生命保険/ })).toHaveTextContent(
+      'あおば生命保険3,000,000 円未回答(回答の稟議が否決か差し戻し)—',
+    )
+    expect(contributionsTable().getByRole('row', { name: /みなと信託銀行/ })).toHaveTextContent('みなと信託銀行5,000,000 円応諾5,000,000 円')
+    expect(screen.queryByRole('button', { name: '実行を確定する' })).not.toBeInTheDocument()
+    const form = within(screen.getByRole('form', { name: '拠出の依頼額の指定し直し' }))
+    await userEvent.clear(form.getByLabelText('あおば生命保険'))
+    await userEvent.type(form.getByLabelText('あおば生命保険'), '1000000')
+    await userEvent.clear(form.getByLabelText('さくら銀行'))
+    await userEvent.type(form.getByLabelText('さくら銀行'), '4000000')
+    await userEvent.click(form.getByRole('button', { name: '依頼額を指定し直す' }))
+    expect(onRespecify).toHaveBeenCalledWith({
+      version: 3,
+      contributions: [
+        { organizationId: 1001, requestedAmount: 4_000_000 },
+        { organizationId: 1002, requestedAmount: 5_000_000 },
+        { organizationId: 1003, requestedAmount: 1_000_000 },
+      ],
+    })
   })
 
   it('shows the amount the confirmed total falls short by, and the amounts to specify again (A2 step 1)', async () => {
@@ -173,8 +199,35 @@ describe('DrawdownExecution', () => {
   })
 
   it('offers only the cancellation after the drawdown date (A5, BR-010)', async () => {
-    await renderExecution({ view: { ...shortView(), blockedReason: 'PAST_DRAWDOWN_DATE' } })
+    // The backend lets nothing be specified again after the drawdown date (BR-011).
+    await renderExecution({ view: { ...shortView(), blockedReason: 'PAST_DRAWDOWN_DATE', respecifiable: false } })
     expect(screen.getByRole('status')).toHaveTextContent('実行日(2026年12月14日)を過ぎたため、実行できません。取り消すだけです。')
+    expect(screen.queryByRole('button', { name: '実行を確定する' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: '拠出の依頼額の指定し直し' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'ドローダウンを取り消す' })).toBeInTheDocument()
+  })
+
+  it('offers only the cancellation when the drawdown date is no longer a business day (A10 step 1, BR-002)', async () => {
+    const { onCancel } = await renderExecution({
+      view: executionView({ blockedReason: 'DRAWDOWN_DATE_NOT_BUSINESS_DAY' }),
+    })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '実行日(2026年12月14日)が銀行営業日でなくなったため、実行できません。取り消すだけです。',
+    )
+    expect(screen.queryByRole('button', { name: '実行を確定する' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: '拠出の依頼額の指定し直し' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'ドローダウンを取り消す' }))
+    await userEvent.click(
+      within(screen.getByRole('group', { name: '取り消しの確定' })).getByRole('button', { name: '取り消しを確定する' }),
+    )
+    expect(onCancel).toHaveBeenCalledWith({ version: 3 })
+  })
+
+  it('shows that the repayment schedule cannot be made, and offers no execution (A9, BR-005)', async () => {
+    await renderExecution({ view: executionView({ blockedReason: 'SCHEDULE_NOT_POSSIBLE' }) })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'この返済期間と年利では、最終回より前に元本の残りがなくなるため、返済予定表を作れません。実行できません。',
+    )
     expect(screen.queryByRole('button', { name: '実行を確定する' })).not.toBeInTheDocument()
     expect(screen.queryByRole('form', { name: '拠出の依頼額の指定し直し' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'ドローダウンを取り消す' })).toBeInTheDocument()
@@ -238,5 +291,10 @@ describe('DrawdownExecution', () => {
         '拠出の依頼額を指定し直しました。依頼額を変えた参加金融機関の回答は未回答に戻り、拠出の依頼を届けました。',
       ),
     ).toBeInTheDocument()
+  })
+
+  it('tells that nothing changed when the amounts specified again are the amounts requested now (BR-011)', async () => {
+    await renderExecution({ view: shortView(), outcome: 'UNCHANGED' })
+    expect(screen.getByText('依頼額を変えた参加金融機関がないため、何も変えていません。')).toBeInTheDocument()
   })
 })
