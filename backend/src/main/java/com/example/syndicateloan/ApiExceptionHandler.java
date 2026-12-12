@@ -2,6 +2,7 @@ package com.example.syndicateloan;
 
 import com.example.syndicateloan.loan.ContributionRoomExceededException;
 import com.example.syndicateloan.loan.DrawdownNotExecutableException;
+import com.example.syndicateloan.loan.RepaymentNotRecordableException;
 import com.example.syndicateloan.organization.UnauthenticatedException;
 import com.example.syndicateloan.shared.BusinessRuleException;
 import com.example.syndicateloan.shared.ConcurrentChangeException;
@@ -90,6 +91,19 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setProperty("drawdownDate", e.drawdownDate());
         problem.setProperty("unconfirmedParticipants", e.unconfirmedParticipants());
         problem.setProperty("difference", e.difference());
+        return problem;
+    }
+
+    /**
+     * UC-019 A2・A6・BR-001・BR-002: 業務ルールの違反(business-rule)に、理由(reason)と、画面が示す行(選んだ行と、A6 の
+     * 返済日の古い入金のない行)を添える。
+     */
+    @ExceptionHandler(RepaymentNotRecordableException.class)
+    ProblemDetail repaymentNotRecordable(RepaymentNotRecordableException e) {
+        ProblemDetail problem = businessRule(e);
+        problem.setProperty("reason", e.reason());
+        problem.setProperty("scheduleItem", e.scheduleItem());
+        problem.setProperty("olderUnpaidItem", e.olderUnpaidItem());
         return problem;
     }
 
