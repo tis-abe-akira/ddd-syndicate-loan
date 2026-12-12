@@ -3,6 +3,7 @@ package com.example.syndicateloan.loan.domain;
 import com.example.syndicateloan.shared.BusinessRuleException;
 import com.example.syndicateloan.shared.SharePie;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.Objects;
 
@@ -55,6 +56,33 @@ public record Loan(Long id, long facilityId, LoanStatus status, SharePie sharePi
             }
         });
         return new Loan(id, facilityId, statusAfterDrawdown(drawn), drawn, version);
+    }
+
+    /**
+     * UC-019 step 7、8: 入金の元本の配分をシェアパイから引き、状態を入金後の状態にしたローン。id とバージョンは
+     * 変えない(記録するときに、読んだときのバージョンと比べる)。
+     *
+     * @param repayment 記録する入金
+     * @param schedule  入金を記録した後の、ローンの返済予定表
+     * @param today     今日(日本時間)
+     * @throws com.example.syndicateloan.shared.BusinessRuleException 元本の配分が持分を超える参加金融機関があるとき
+     */
+    public Loan repaid(Repayment repayment, LoanRepaymentSchedule schedule, LocalDate today) {
+        // UC-019 BR-005: Only the principal comes off the loan shares, not the interest.
+        SharePie remaining = sharePie.minus(repayment.principalDistribution());
+        return new Loan(id, facilityId, statusAfterRepayment(remaining, schedule, today), remaining, version);
+    }
+
+    private LoanStatus statusAfterRepayment(SharePie remaining, LoanRepaymentSchedule schedule, LocalDate today) {
+        // UC-019 BR-006: Paid off once the balance is 0 yen and every schedule row is paid.
+        if (remaining.total().signum() == 0 && schedule.allPaid()) {
+            return LoanStatus.COMPLETED;
+        }
+        // UC-019 BR-006: An overdue loan is repaid again once no past-due row is unpaid.
+        if (status == LoanStatus.OVERDUE && !schedule.hasPastDueUnpaid(today)) {
+            return LoanStatus.ACTIVE;
+        }
+        return status;
     }
 
     private LoanStatus statusAfterDrawdown(SharePie drawn) {

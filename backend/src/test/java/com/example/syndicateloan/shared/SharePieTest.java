@@ -134,6 +134,38 @@ class SharePieTest {
         assertThat(amounts(drawn)).containsExactly(5_000_000L, 3_000_000L, 2_000_000L);
     }
 
+    @Test
+    @UseCase(id = "UC-019", businessRules = {"BR-005"}, requirements = {"NFR-001"})
+    void EX_21_takes_a_principal_repayment_off_the_loan_share_by_share() {
+        SharePie loan = pie(49_000_000, 15_000_000, 16_000_000);
+
+        SharePie repaid = loan.minus(pie(12_250_000, 3_750_000, 4_000_000));
+
+        assertThat(amounts(repaid)).containsExactly(36_750_000L, 11_250_000L, 12_000_000L);
+        assertThat(repaid.total()).isEqualByComparingTo("60000000");
+    }
+
+    @Test
+    @UseCase(id = "UC-019", businessRules = {"BR-005"})
+    void EX_08_refuses_to_take_off_more_than_a_share() {
+        SharePie loan = pie(36_750_000, 11_250_000, 12_000_000);
+
+        assertThatThrownBy(() -> loan.minus(pie(36_750_001, 11_250_000, 12_000_000)))
+                .isInstanceOf(BusinessRuleException.class);
+        // 境界: 持分ちょうどなら 0円になる
+        assertThat(amounts(loan.minus(pie(36_750_000, 11_250_000, 12_000_000)))).containsExactly(0L, 0L, 0L);
+    }
+
+    @Test
+    @UseCase(id = "UC-019", businessRules = {"BR-005"})
+    void refuses_to_take_off_from_a_participant_without_a_share() {
+        SharePie loan = new SharePie(Map.of(A, yen(1_000)));
+
+        assertThatThrownBy(() -> loan.minus(new SharePie(Map.of(B, yen(1)))))
+                .isInstanceOf(BusinessRuleException.class);
+        assertThat(loan.minus(new SharePie(Map.of(B, yen(0)))).shares()).containsOnlyKeys(A);
+    }
+
     private static SharePie pie(long a, long b, long c) {
         Map<Long, BigDecimal> shares = new LinkedHashMap<>();
         shares.put(A, yen(a));

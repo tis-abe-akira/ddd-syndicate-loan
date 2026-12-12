@@ -57,6 +57,26 @@ public record SharePie(Map<Long, BigDecimal> shares) {
     }
 
     /**
+     * 参加金融機関ごとに持分を引いたシェアパイ(ADR-001: 元本の配分をローンの持分から引く)。並びはこのシェアパイと同じ。
+     *
+     * @throws BusinessRuleException 引くと負になる参加金融機関があるとき(other にだけある参加金融機関を含む)
+     */
+    public SharePie minus(SharePie other) {
+        Objects.requireNonNull(other, "other");
+        Map<Long, BigDecimal> difference = new LinkedHashMap<>(shares);
+        other.shares.forEach((organizationId, amount) -> {
+            BigDecimal remaining = shareOf(organizationId).subtract(amount);
+            if (remaining.signum() < 0) {
+                throw new BusinessRuleException("持分を超える額は引けません: " + organizationId);
+            }
+            if (shares.containsKey(organizationId)) {
+                difference.put(organizationId, remaining);
+            }
+        });
+        return new SharePie(difference);
+    }
+
+    /**
      * 金額を持分で按分した配分(UC-016 BR-005)。配分の合計は金額に1円の差もなく等しい(NFR-001)。
      *
      * @param amount            按分する金額(円単位の整数、0円以上)
