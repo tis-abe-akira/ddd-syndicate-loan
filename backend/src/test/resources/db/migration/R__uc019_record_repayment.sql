@@ -1,0 +1,164 @@
+-- UC-019 返済の入金を記録する: API テストのテストデータ。
+-- id は 19000 番台に固定し、本体のシーケンス(1 から)と、ほかのユースケースのテストデータとぶつからないようにする。
+-- API テストは 19000〜19499、E2E は 19500〜19999 を使う(E2E のデータは、このファイルの後半)。
+-- API テストの業務の「今日」は 2026-12-03(木、日本時間)。
+-- ローンのシェアパイの合計(元本の残高)は、実行済みのドローダウンの入金のない行の元本の合計に等しくしてある
+-- (UC-019 BR-008: 各ドローダウンの最後の行に元本の残りがある)。
+
+-- 利用組織: リード銀行、参加行 A・B、他行(参加していない)、借り手
+insert into organization.organization (id, name, kind, created_at)
+values (19001, 'UC019 リード銀行', 'FINANCIAL_INSTITUTION', timestamp '2026-01-05 09:00:00'),
+       (19002, 'UC019 参加行A', 'FINANCIAL_INSTITUTION', timestamp '2026-01-05 09:00:00'),
+       (19003, 'UC019 参加行B', 'FINANCIAL_INSTITUTION', timestamp '2026-01-05 09:00:00'),
+       (19004, 'UC019 他行', 'FINANCIAL_INSTITUTION', timestamp '2026-01-05 09:00:00'),
+       (19005, 'UC019 借り手', 'BORROWER', timestamp '2026-01-05 09:00:00');
+
+-- 利用者: リード銀行の担当・担当2・組織管理者(業務ユーザーではない)、参加行 A の担当、他行の担当、借り手の担当
+insert into organization.app_user (id, organization_id, name, email, position_id, active)
+values (19101, 19001, 'リード担当', 'lead.user@uc019.example.com', null, true),
+       (19102, 19001, 'リード担当2', 'lead.user2@uc019.example.com', null, true),
+       (19104, 19001, 'リード管理者', 'lead.admin@uc019.example.com', null, true),
+       (19111, 19002, '参加行A担当', 'a.user@uc019.example.com', null, true),
+       (19131, 19004, '他行担当', 'other.user@uc019.example.com', null, true),
+       (19141, 19005, '借り手担当', 'borrower.user@uc019.example.com', null, true);
+insert into organization.user_role (user_id, role)
+values (19101, 'BUSINESS_USER'),
+       (19102, 'BUSINESS_USER'),
+       (19104, 'ORG_ADMIN'),
+       (19111, 'BUSINESS_USER'),
+       (19131, 'BUSINESS_USER'),
+       (19141, 'BUSINESS_USER');
+
+-- 融資案件 19201〜19211 とファシリティ 19301〜19311(n はテスト): 1 本シナリオ、2 古い行から順に(BR-008、A6)、
+-- 3 返済日(BR-001)、4 完済、5 遅延中、6 欠番、7〜9 トランザクションの外で動かすテスト、10 ローンなし、11 返済日前。
+-- すべて FIXED、引き出せる期間 2026-06-01〜2027-03-31。持分は 1 だけ A 5千万 / B 3千万 / リード 2千万、ほかは
+-- A・B 1千万ずつ
+insert into syndicate.deal (id, borrower_organization_id, lead_organization_id, purpose, requested_amount,
+                            currency, requested_term_months, requested_repayment_method, status, applied_by,
+                            applied_at)
+select 19200 + n, 19005, 19001, 'UC019 融資案件 ' || n, 100000000, 'JPY', 12, 'BULLET_PAYMENT', 'FORMED', 19101,
+       timestamp '2026-02-01 10:00:00'
+from generate_series(1, 11) as n;
+insert into facility.facility (id, deal_id, commitment_amount, currency, start_date, end_date, status,
+                               approval_request_id, version)
+select 19300 + n, 19200 + n, case when n = 1 then 100000000 else 20000000 end, 'JPY', date '2026-06-01',
+       date '2027-03-31', 'FIXED', null, 4
+from generate_series(1, 11) as n;
+insert into facility.facility_share (facility_id, organization_id, amount)
+values (19301, 19002, 50000000),
+       (19301, 19003, 30000000),
+       (19301, 19001, 20000000);
+insert into facility.facility_share (facility_id, organization_id, amount)
+select 19300 + n, 19002, 10000000 from generate_series(2, 11) as n
+union all
+select 19300 + n, 19003, 10000000 from generate_series(2, 11) as n;
+
+-- ローン(ローン 1935n はファシリティ 1930n)とシェアパイ
+-- 19351 本シナリオ: 返済中、版 2。A 4,900万 / B 1,500万 / リード 1,600万(数値例②の後。ファシリティの比率と違う)
+-- 19352 古い行から: 返済中、版 1。A 300万 / B 200万
+-- 19353 返済日: 返済中、版 1。A 90万 / B 60万
+-- 19354 完済: 返済中、版 3。A 300,001円 / B 200,000円
+-- 19355 遅延中: 遅延中、版 2。A 180万 / B 120万
+-- 19357〜19359: 返済中、版 1。A 60万 / B 40万
+-- 19361 返済日前: 返済中、版 1。A 30万 / B 20万
+insert into loan.loan (id, facility_id, status, version)
+values (19351, 19301, 'ACTIVE', 2),
+       (19352, 19302, 'ACTIVE', 1),
+       (19353, 19303, 'ACTIVE', 1),
+       (19354, 19304, 'ACTIVE', 3),
+       (19355, 19305, 'OVERDUE', 2),
+       (19357, 19307, 'ACTIVE', 1),
+       (19358, 19308, 'ACTIVE', 1),
+       (19359, 19309, 'ACTIVE', 1),
+       (19361, 19311, 'ACTIVE', 1);
+insert into loan.loan_share (loan_id, organization_id, amount)
+values (19351, 19002, 49000000),
+       (19351, 19003, 15000000),
+       (19351, 19001, 16000000),
+       (19352, 19002, 3000000),
+       (19352, 19003, 2000000),
+       (19353, 19002, 900000),
+       (19353, 19003, 600000),
+       (19354, 19002, 300001),
+       (19354, 19003, 200000),
+       (19355, 19002, 1800000),
+       (19355, 19003, 1200000),
+       (19357, 19002, 600000),
+       (19357, 19003, 400000),
+       (19358, 19002, 600000),
+       (19358, 19003, 400000),
+       (19359, 19002, 600000),
+       (19359, 19003, 400000),
+       (19361, 19002, 300000),
+       (19361, 19003, 200000);
+
+-- 実行済みのドローダウン(返済予定表の行は、仕様の式ではなく、合計が合うように決めた額)
+-- 19401(19301): 2026-10-05 実行、8,000万円
+-- 19402(19302): 2026-08-03 実行、300万円。19403(19302): 2026-07-03 実行、200万円
+-- 19404(19303): 2026-09-03 実行、100万円。19405(19303): 2026-11-04 実行、50万円
+-- 19406(19304): 2026-06-03 実行、2,000,001円
+-- 19407(19305): 2026-08-03 実行、400万円
+-- 19408(19307)、19409(19308)、19410(19309): 2026-10-05 実行、100万円
+-- 19411(19311): 2026-11-04 実行、50万円
+insert into loan.drawdown (id, facility_id, amount, purpose, annual_interest_rate, drawdown_date, term_months,
+                           repayment_cycle, repayment_method, status, executed_at, version)
+values (19401, 19301, 80000000, '設備資金', 1.500000, date '2026-10-05', 2, 'MONTHLY', 'EQUAL_INSTALLMENT', 'EXECUTED', timestamp '2026-10-05 10:00:00', 4),
+       (19402, 19302, 3000000, '運転資金', 1.000000, date '2026-08-03', 3, 'MONTHLY', 'EQUAL_INSTALLMENT', 'EXECUTED', timestamp '2026-08-03 10:00:00', 4),
+       (19403, 19302, 2000000, '運転資金', 1.000000, date '2026-07-03', 2, 'MONTHLY', 'BULLET_PAYMENT', 'EXECUTED', timestamp '2026-07-03 10:00:00', 4),
+       (19404, 19303, 1000000, '運転資金', 1.000000, date '2026-09-03', 3, 'MONTHLY', 'BULLET_PAYMENT', 'EXECUTED', timestamp '2026-09-03 10:00:00', 4),
+       (19405, 19303, 500000, '運転資金', 1.000000, date '2026-11-04', 2, 'MONTHLY', 'BULLET_PAYMENT', 'EXECUTED', timestamp '2026-11-04 10:00:00', 4),
+       (19406, 19304, 2000001, '運転資金', 1.000000, date '2026-06-03', 3, 'MONTHLY', 'EQUAL_INSTALLMENT', 'EXECUTED', timestamp '2026-06-03 10:00:00', 4),
+       (19407, 19305, 4000000, '運転資金', 1.000000, date '2026-08-03', 4, 'MONTHLY', 'EQUAL_INSTALLMENT', 'EXECUTED', timestamp '2026-08-03 10:00:00', 4),
+       (19408, 19307, 1000000, '運転資金', 1.000000, date '2026-10-05', 1, 'MONTHLY', 'BULLET_PAYMENT', 'EXECUTED', timestamp '2026-10-05 10:00:00', 4),
+       (19409, 19308, 1000000, '運転資金', 1.000000, date '2026-10-05', 1, 'MONTHLY', 'BULLET_PAYMENT', 'EXECUTED', timestamp '2026-10-05 10:00:00', 4),
+       (19410, 19309, 1000000, '運転資金', 1.000000, date '2026-10-05', 1, 'MONTHLY', 'BULLET_PAYMENT', 'EXECUTED', timestamp '2026-10-05 10:00:00', 4),
+       (19411, 19311, 500000, '運転資金', 1.000000, date '2026-11-04', 2, 'MONTHLY', 'BULLET_PAYMENT', 'EXECUTED', timestamp '2026-11-04 10:00:00', 4);
+
+-- 返済予定表の行(* は入金を記録済み)
+insert into loan.repayment_schedule_item (id, drawdown_id, installment_no, due_date, principal, interest)
+values (19441, 19401, 1, date '2026-11-05', 20000000, 1000001),
+       (19442, 19401, 2, date '2026-12-07', 60000000, 50000),
+       (19443, 19402, 1, date '2026-09-03', 1000000, 3000),
+       (19444, 19402, 2, date '2026-10-05', 1000000, 2000),
+       (19445, 19402, 3, date '2026-11-04', 1000000, 1000),
+       (19446, 19403, 1, date '2026-08-03', 0, 2000), -- *
+       (19447, 19403, 2, date '2026-09-04', 2000000, 2000),
+       (19448, 19404, 1, date '2026-10-05', 0, 1000), -- *
+       (19449, 19404, 2, date '2026-11-05', 0, 1000), -- *
+       (19450, 19404, 3, date '2026-12-03', 1000000, 1000),
+       (19451, 19405, 1, date '2026-12-04', 0, 500),
+       (19452, 19405, 2, date '2027-01-05', 500000, 500),
+       (19453, 19406, 1, date '2026-07-03', 1000000, 500), -- *
+       (19454, 19406, 2, date '2026-08-03', 500000, 300), -- *
+       (19455, 19406, 3, date '2026-09-03', 500001, 100),
+       (19456, 19407, 1, date '2026-09-03', 1000000, 3000), -- *
+       (19457, 19407, 2, date '2026-10-05', 1000000, 2000),
+       (19458, 19407, 3, date '2026-11-04', 1000000, 1500),
+       (19459, 19407, 4, date '2026-12-03', 1000000, 1000),
+       (19460, 19408, 1, date '2026-11-05', 1000000, 1000),
+       (19461, 19409, 1, date '2026-11-05', 1000000, 1000),
+       (19462, 19410, 1, date '2026-11-05', 1000000, 1000),
+       (19463, 19411, 1, date '2026-12-04', 0, 400),
+       (19464, 19411, 2, date '2027-01-05', 500000, 400);
+
+-- 記録済みの入金と配分
+insert into loan.repayment (id, loan_id, schedule_item_id, received_on, principal, interest, recorded_by, recorded_at)
+values (19481, 19352, 19446, date '2026-08-03', 0, 2000, 19101, timestamp '2026-08-03 15:00:00'),
+       (19482, 19353, 19448, date '2026-10-05', 0, 1000, 19101, timestamp '2026-10-05 15:00:00'),
+       (19483, 19353, 19449, date '2026-11-05', 0, 1000, 19101, timestamp '2026-11-05 15:00:00'),
+       (19484, 19354, 19453, date '2026-07-03', 1000000, 500, 19101, timestamp '2026-07-03 15:00:00'),
+       (19485, 19354, 19454, date '2026-08-03', 500000, 300, 19101, timestamp '2026-08-03 15:00:00'),
+       (19486, 19355, 19456, date '2026-09-03', 1000000, 3000, 19101, timestamp '2026-09-03 15:00:00');
+insert into loan.repayment_distribution (repayment_id, organization_id, principal, interest)
+values (19481, 19002, 0, 1200),
+       (19481, 19003, 0, 800),
+       (19482, 19002, 0, 600),
+       (19482, 19003, 0, 400),
+       (19483, 19002, 0, 600),
+       (19483, 19003, 0, 400),
+       (19484, 19002, 600000, 300),
+       (19484, 19003, 400000, 200),
+       (19485, 19002, 300000, 180),
+       (19485, 19003, 200000, 120),
+       (19486, 19002, 600000, 1800),
+       (19486, 19003, 400000, 1200);
