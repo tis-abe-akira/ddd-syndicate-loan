@@ -2,8 +2,8 @@
 // the browser. The business rules themselves are tested in the API layer (UC016RequestDrawdownApiTest).
 //
 // Test data: backend/src/test/resources/db/migration/R__uc016_request_drawdown.sql, the 'UC016 E2E' organizations.
-// The E2E backend runs on today's real date, so the drawdown dates are bank business days in 2040, inside the drawdown
-// period of every E2E facility (2026-11-02 to 2040-12-28). Every test requests on a facility of its own. A request
+// The E2E backend's business "today" is 2026-12-03 (TestSyndicateLoanApplication), and the drawdown dates are bank
+// business days in 2040, inside the drawdown period of every E2E facility (2026-11-02 to 2040-12-28). Every test requests on a facility of its own. A request
 // cannot be undone (UC-018 is not built), so there is no afterEach cleanup: every run starts a fresh database
 // (playwright.config.ts).
 //

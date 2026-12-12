@@ -27,26 +27,26 @@ public class DrawdownExecutionController {
         this.actingUser = actingUser;
     }
 
-    /** UC-018 step 1、2(と A1〜A5、実行済みなら step 8): 確定した拠出額とその合計、実行できない理由を示す。 */
+    /** UC-018 step 1、2(と A1〜A5、A9、A10、実行済みなら step 8): 確定した拠出額とその合計、実行できない理由を示す。 */
     @GetMapping("/execution")
     public DrawdownExecutionView open(@PathVariable long drawdownId) {
         return service.open(drawdownId, actingUser.current());
     }
 
-    /** UC-018 step 3〜8(と A1、A2、A4、A5、A7): 実行を確定し、ローンのシェアパイと返済予定表を示す。 */
+    /** UC-018 step 3〜8(と A1、A2、A4、A5、A7、A9、A10): 実行を確定し、ローンのシェアパイと返済予定表を示す。 */
     @PostMapping("/execution")
     public DrawdownExecutionView execute(@PathVariable long drawdownId, @RequestBody DrawdownExecutionRequest request) {
         return service.execute(drawdownId, request.version(), request.loanVersion(), actingUser.current());
     }
 
-    /** UC-018 A3、A5、A6(BR-010): ドローダウンを取り消す。 */
+    /** UC-018 A3、A5、A6、A10(BR-010): ドローダウンを取り消す。 */
     @PostMapping("/cancellation")
     public DrawdownExecutionView cancel(
             @PathVariable long drawdownId, @RequestBody DrawdownCancellationRequest request) {
         return service.cancel(drawdownId, request.version(), actingUser.current());
     }
 
-    /** UC-018 A2(BR-011): 参加金融機関の拠出の依頼額を指定し直す。 */
+    /** UC-018 A1、A2(BR-011): 参加金融機関の拠出の依頼額を指定し直す。 */
     @PostMapping("/respecification")
     public DrawdownExecutionView respecify(
             @PathVariable long drawdownId, @Valid @RequestBody RespecificationRequest request) {

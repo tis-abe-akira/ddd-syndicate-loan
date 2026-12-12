@@ -6,7 +6,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /**
- * UC-018 step 4: ドローダウンを今は実行できない(A1、A2、A4、A5、実行済み、取り消し済み)。何も変えていない。
+ * UC-018 step 4: ドローダウンを今は実行できない(A1、A2、A4、A5、A9、A10、実行済み、取り消し済み)。何も変えていない。
  * API では 409 Conflict(business-rule)になり、画面が示す理由と、その理由に要る値を添える。
  */
 public class DrawdownNotExecutableException extends BusinessRuleException {
@@ -19,7 +19,7 @@ public class DrawdownNotExecutableException extends BusinessRuleException {
     /**
      * @param message                 利用者に示す文
      * @param reason                  実行できない理由(ExecutionBlocker の名前)
-     * @param drawdownDate            実行日(A4、A5)
+     * @param drawdownDate            実行日(A4、A5、A10)
      * @param unconfirmedParticipants 回答が確定していない参加金融機関(A1)
      * @param difference              確定した拠出額の合計 − 引き出す額(A2。負なら足りない)。回答がそろっていなければ null
      */

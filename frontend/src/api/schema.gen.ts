@@ -592,6 +592,7 @@ export interface components {
             answer: "PENDING" | "ACCEPTED" | "DECLINED" | "INCREASED";
             confirmedAmount: number | null;
             contributionRoom: number;
+            approvalStalled: boolean;
         };
         DrawdownExecutionView: {
             /** Format: int64 */
@@ -618,7 +619,8 @@ export interface components {
             confirmedTotal: number;
             difference: number | null;
             /** @enum {string|null} */
-            blockedReason: "DRAWDOWN_EXECUTED" | "DRAWDOWN_CANCELLED" | "PAST_DRAWDOWN_DATE" | "UNCONFIRMED_ANSWERS" | "AMOUNT_MISMATCH" | "BEFORE_DRAWDOWN_DATE" | null;
+            blockedReason: "DRAWDOWN_EXECUTED" | "DRAWDOWN_CANCELLED" | "PAST_DRAWDOWN_DATE" | "DRAWDOWN_DATE_NOT_BUSINESS_DAY" | "UNCONFIRMED_ANSWERS" | "AMOUNT_MISMATCH" | "SCHEDULE_NOT_POSSIBLE" | "BEFORE_DRAWDOWN_DATE" | null;
+            respecifiable: boolean;
             /** Format: int32 */
             loanVersion: number | null;
             loanShares: components["schemas"]["LoanShare"][];

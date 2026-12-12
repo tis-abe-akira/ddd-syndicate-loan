@@ -8,7 +8,9 @@ import com.example.syndicateloan.loan.domain.DrawdownAnswers;
 import com.example.syndicateloan.loan.domain.DrawdownCapacity;
 import com.example.syndicateloan.loan.domain.DrawdownContribution;
 import com.example.syndicateloan.loan.domain.DrawdownRepository;
+import com.example.syndicateloan.loan.domain.DrawdownStatus;
 import com.example.syndicateloan.loan.domain.ExecutionBlocker;
+import com.example.syndicateloan.loan.domain.ExecutionCircumstances;
 import com.example.syndicateloan.loan.domain.Loan;
 import com.example.syndicateloan.loan.domain.LoanRepository;
 import com.example.syndicateloan.loan.domain.RepaymentSchedule;
@@ -23,6 +25,8 @@ import com.example.syndicateloan.shared.ForbiddenException;
 import com.example.syndicateloan.shared.InvalidInputException;
 import com.example.syndicateloan.shared.NotFoundException;
 import com.example.syndicateloan.shared.SharePie;
+import com.example.syndicateloan.workflow.ApprovalRequests;
+import com.example.syndicateloan.workflow.ApprovalStatus;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -33,11 +37,12 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * UC-018 ドローダウンを実行する: step 1〜8 と A1〜A7(A8 は画面を閉じるだけで、サーバーは何もしない)。
+ * UC-018 ドローダウンを実行する: step 1〜8 と A1〜A7、A9、A10(A8 は画面を閉じるだけで、サーバーは何もしない)。
  * 実行、取り消し、依頼額の指定し直しは、それぞれ一つのトランザクションで、どれかが失敗すれば何も変えない(NFR-002)。
  */
 @Service
@@ -51,10 +56,12 @@ public class DrawdownExecutionService {
     private final Organizations organizations;
     private final Members members;
     private final Notices notices;
+    private final ApprovalRequests approvals;
     private final Clock clock;
 
     public DrawdownExecutionService(DrawdownRepository drawdowns, LoanRepository loans, Facilities facilities,
-            BankCalendar bankCalendar, Organizations organizations, Members members, Notices notices, Clock clock) {
+            BankCalendar bankCalendar, Organizations organizations, Members members, Notices notices,
+            ApprovalRequests approvals, Clock clock) {
         this.drawdowns = drawdowns;
         this.loans = loans;
         this.facilities = facilities;
@@ -62,12 +69,13 @@ public class DrawdownExecutionService {
         this.organizations = organizations;
         this.members = members;
         this.notices = notices;
+        this.approvals = approvals;
         this.clock = clock;
     }
 
     /**
-     * UC-018 step 1、2(と A1〜A5、step 8): ドローダウンの実行を始め、各参加金融機関の確定した拠出額とその合計、
-     * 今は実行できない理由を示す。実行済みなら、ローンのシェアパイと返済予定表も示す。
+     * UC-018 step 1、2(と A1〜A5、A9、A10、step 8): ドローダウンの実行を始め、各参加金融機関の確定した拠出額と
+     * その合計、今は実行できない理由、依頼額を指定し直せるかを示す。実行済みなら、ローンのシェアパイと返済予定表も示す。
      */
     public DrawdownExecutionView open(long drawdownId, ActingUser user) {
         DrawdownAnswers drawdown = drawdowns.findAnswers(drawdownId).orElseThrow(() -> notFound(drawdownId));
@@ -81,8 +89,8 @@ public class DrawdownExecutionService {
      * @param shownVersion     step 2 で示したドローダウンのバージョン
      * @param shownLoanVersion step 2 で示したローンのバージョン。ローンがなかったなら null
      * @throws ConcurrentChangeException      step 2 の後か、確かめた後に、別の操作がドローダウンかローンを変えたとき(A7)
-     * @throws DrawdownNotExecutableException 今は実行できないとき(A1、A2、A4、A5)
-     * @throws BusinessRuleException          BR-004 を満たさないか、返済予定表が決まらないとき
+     * @throws DrawdownNotExecutableException 今は実行できないとき(A1、A2、A4、A5、A9、A10)
+     * @throws BusinessRuleException          BR-004 を満たさないとき
      */
     @Transactional
     public DrawdownExecutionView execute(long drawdownId, int shownVersion, Integer shownLoanVersion, ActingUser user) {
@@ -90,7 +98,7 @@ public class DrawdownExecutionService {
         FacilityForDrawdown facility = visibleFacility(drawdown, user);
         requireShown(drawdown, shownVersion);
         // Step 4.
-        Optional<ExecutionBlocker> blocker = drawdown.executionBlocker(today());
+        Optional<ExecutionBlocker> blocker = drawdown.executionBlocker(circumstances(drawdown));
         if (blocker.isPresent()) {
             throw notExecutable(drawdown, blocker.get());
         }
@@ -101,7 +109,7 @@ public class DrawdownExecutionService {
         }
         // UC-018 BR-003: The first execution makes the facility's loan; later ones add to it.
         Loan loan = existing.orElseGet(() -> Loan.open(facility.id()));
-        // Step 5 (UC-018 BR-004, BR-009).
+        // Step 5 (UC-018 BR-003 being repaid, BR-004, BR-009).
         Loan drawn = loan.drawdown(drawdown.confirmedAllocation(), facility.sharePie());
         // Step 6 (UC-018 BR-005 to BR-008, C-005).
         RepaymentSchedule schedule = RepaymentSchedule.of(drawdown.terms(), bankCalendar::isBusinessDay);
@@ -117,7 +125,7 @@ public class DrawdownExecutionService {
     }
 
     /**
-     * UC-018 A3、A5、A6(BR-010): ドローダウンを取り消し済みにし、各参加金融機関にお知らせを届ける。
+     * UC-018 A3、A5、A6、A10(BR-010): ドローダウンを取り消し済みにし、各参加金融機関にお知らせを届ける。
      *
      * @param shownVersion step 2 で示したドローダウンのバージョン
      * @throws ConcurrentChangeException step 2 の後に、別の操作がドローダウンを変えたとき
@@ -135,8 +143,8 @@ public class DrawdownExecutionService {
     }
 
     /**
-     * UC-018 A2 step 2〜4(BR-011): 指定し直した依頼額を確かめ、依頼額を変えた参加金融機関の回答を未回答に戻し、
-     * その参加金融機関に拠出の依頼を届ける。
+     * UC-018 A1 step 2、A2 step 2〜4(BR-011): 指定し直した依頼額を確かめ、依頼額を変えた参加金融機関の回答を
+     * 未回答に戻し、その参加金融機関に拠出の依頼を届ける。依頼額を変えた参加金融機関がなければ、何も変えない。
      *
      * @param shownVersion step 2 で示したドローダウンのバージョン
      * @param specified    参加金融機関ごとの、指定し直した後の依頼額
@@ -150,15 +158,40 @@ public class DrawdownExecutionService {
         DrawdownAnswers drawdown = drawdowns.lockAnswers(drawdownId).orElseThrow(() -> notFound(drawdownId));
         FacilityForDrawdown facility = visibleFacility(drawdown, user);
         requireShown(drawdown, shownVersion);
-        List<DrawdownContribution> changed = drawdown.respecify(specified, capacityOf(facility), today());
-        drawdowns.respecify(drawdown, changed);
-        notifyRespecified(facility, drawdown, changed);
+        List<DrawdownContribution> changed =
+                drawdown.respecify(specified, capacityOf(facility), circumstances(drawdown));
+        // UC-018 BR-011: the same amounts as now change nothing: no new revision, no answer reset, no notice.
+        if (!changed.isEmpty()) {
+            drawdowns.respecify(drawdown, changed);
+            notifyRespecified(facility, drawdown, changed);
+        }
         return view(drawdowns.findAnswers(drawdownId).orElseThrow(), facility);
     }
 
-    private LocalDate today() {
-        // UC-018 BR-002: "today" is the date in Japan (ClockConfiguration).
-        return LocalDate.now(clock);
+    /** UC-018 step 4: 今日(日本時間、ClockConfiguration)、実行日が今も銀行営業日か、回答の稟議が止まった参加金融機関。 */
+    private ExecutionCircumstances circumstances(DrawdownAnswers drawdown) {
+        // UC-018 BR-002 (C-005): a holiday registered after the request makes the drawdown date no business day (A10).
+        return new ExecutionCircumstances(LocalDate.now(clock),
+                bankCalendar.isBusinessDay(drawdown.terms().drawdownDate()), stalledAnswers(drawdown));
+    }
+
+    /**
+     * UC-018 A1、BR-011: 回答が確定していない参加金融機関のうち、今の依頼額への回答の稟議が否決されたか差し戻された
+     * もの。稟議は参加金融機関ごとに、その利用組織で回る(UC-017 BR-004)。
+     */
+    private Set<Long> stalledAnswers(DrawdownAnswers drawdown) {
+        if (drawdown.status() != DrawdownStatus.REQUESTED) {
+            return Set.of();
+        }
+        return drawdown.unconfirmed().stream()
+                .filter(c -> approvals.latestStatus(c.organizationId(), ContributionApprovalSubject.SUBJECT_TYPE,
+                                ContributionApprovalSubject.ref(c))
+                        // UC-017 BR-003: the answer's last approval was rejected, or sent back (DRAFT) and not yet
+                        // submitted again; an approval drafted again is in approval, not stuck.
+                        .filter(status -> status == ApprovalStatus.REJECTED || status == ApprovalStatus.DRAFT)
+                        .isPresent())
+                .map(DrawdownContribution::organizationId)
+                .collect(Collectors.toSet());
     }
 
     private DrawdownCapacity capacityOf(FacilityForDrawdown facility) {
@@ -201,6 +234,8 @@ public class DrawdownExecutionService {
             case DRAWDOWN_EXECUTED -> "ドローダウンはすでに実行済みです。";
             case DRAWDOWN_CANCELLED -> "ドローダウンは取り消されたため、実行できません。";
             case PAST_DRAWDOWN_DATE -> "実行日(" + date + ")を過ぎたため、実行できません。取り消すだけです。";
+            case DRAWDOWN_DATE_NOT_BUSINESS_DAY -> "実行日(" + date + ")が銀行営業日でなくなったため、実行できません。"
+                    + "取り消すだけです。";
             case UNCONFIRMED_ANSWERS -> {
                 Map<Long, String> names = names(drawdown);
                 unconfirmed = drawdown.unconfirmed().stream()
@@ -212,6 +247,8 @@ public class DrawdownExecutionService {
             case AMOUNT_MISMATCH -> "確定した拠出額の合計(" + yen(drawdown.confirmedTotal()) + " 円)が、引き出す額に "
                     + yen(difference.abs()) + " 円" + (difference.signum() < 0 ? "足りません" : "を超えています")
                     + "。依頼額を指定し直すか、ドローダウンを取り消してください。";
+            case SCHEDULE_NOT_POSSIBLE -> "この返済期間と年利では、最終回より前に元本の残りがなくなるため、返済予定表を"
+                    + "作れません。実行できません。";
             case BEFORE_DRAWDOWN_DATE -> "実行日(" + date + ")より前のため、まだ実行できません。実行日の当日に実行できます。";
         };
         return new DrawdownNotExecutableException(message, blocker.name(), date, unconfirmed, difference);
@@ -219,13 +256,15 @@ public class DrawdownExecutionService {
 
     private DrawdownExecutionView view(DrawdownAnswers drawdown, FacilityForDrawdown facility) {
         Map<Long, String> names = names(drawdown);
+        ExecutionCircumstances circumstances = circumstances(drawdown);
         Optional<Loan> loan = loans.findByFacilityId(facility.id());
         SharePie loanPie = loan.map(Loan::sharePie).orElseGet(() -> new SharePie(Map.of()));
         DrawdownCapacity capacity = new DrawdownCapacity(facility.sharePie(), loanPie);
         List<DrawdownExecutionView.AnsweredContribution> contributions = drawdown.contributions().stream()
                 .map(c -> new DrawdownExecutionView.AnsweredContribution(c.organizationId(),
                         names.get(c.organizationId()), c.requestedAmount(), c.requestRevision(), c.answer(),
-                        c.answeredAmount(), capacity.contributionRoom(c.organizationId())))
+                        c.answeredAmount(), capacity.contributionRoom(c.organizationId()),
+                        circumstances.stalledAnswers().contains(c.organizationId())))
                 .toList();
         List<DrawdownExecutionView.LoanShare> loanShares = loanPie.shares().entrySet().stream()
                 .map(share -> new DrawdownExecutionView.LoanShare(share.getKey(),
@@ -241,8 +280,8 @@ public class DrawdownExecutionService {
                 terms.annualInterestRate(), terms.termMonths(), terms.repaymentMethod().name(),
                 terms.repaymentCycle().name(), contributions, drawdown.confirmedTotal(),
                 drawdown.answersComplete() ? drawdown.difference() : null,
-                drawdown.executionBlocker(today()).orElse(null), loan.map(Loan::version).orElse(null), loanShares,
-                loanPie.total(), schedule);
+                drawdown.executionBlocker(circumstances).orElse(null), drawdown.respecifiable(circumstances),
+                loan.map(Loan::version).orElse(null), loanShares, loanPie.total(), schedule);
     }
 
     private Map<Long, String> names(DrawdownAnswers drawdown) {
@@ -254,7 +293,9 @@ public class DrawdownExecutionService {
     /** UC-018 step 7: 借り手と各参加金融機関に、実行したことを届ける。 */
     private void notifyExecuted(FacilityForDrawdown facility, DrawdownAnswers executed) {
         String drawdown = "ドローダウン(実行日 " + executed.terms().drawdownDate() + ")が実行されました。";
-        send(facility.borrowerOrganizationId(), executed,
+        // #104: the borrower's notice is about the drawdown's repayment schedule, which the borrower sees in UC-008
+        // (not built yet). It is not the contribution request (drawdown:{id}) the participants open, so it opens nothing.
+        send(facility.borrowerOrganizationId(), "repayment-schedule:" + executed.id(),
                 drawdown + "引き出した額は " + yen(executed.terms().amount()) + " 円です。");
         executed.contributions().forEach(c -> send(c.organizationId(), executed, drawdown + "引き出した額 "
                 + yen(executed.terms().amount()) + " 円のうち、貴社の拠出額は " + yen(c.answeredAmount()) + " 円です。"));
@@ -267,11 +308,11 @@ public class DrawdownExecutionService {
         cancelled.contributions().forEach(c -> send(c.organizationId(), cancelled, message));
     }
 
-    /** UC-018 A2 step 4: 依頼額を変えた参加金融機関に、拠出の依頼を届ける。 */
+    /** UC-018 A1 step 2、A2 step 4: 依頼額を変えた参加金融機関に、拠出の依頼を届ける。 */
     private void notifyRespecified(
             FacilityForDrawdown facility, DrawdownAnswers drawdown, List<DrawdownContribution> changed) {
         for (DrawdownContribution contribution : changed) {
-            // UC-016 BR-010: Not to the lead bank, nor to a participant asked for 0 yen.
+            // UC-018 BR-011 (UC-016 BR-010): Not to the lead bank, nor to a participant asked for 0 yen.
             if (contribution.organizationId() == facility.leadOrganizationId()
                     || contribution.requestedAmount().signum() == 0) {
                 continue;
@@ -283,8 +324,11 @@ public class DrawdownExecutionService {
     }
 
     private void send(long organizationId, DrawdownAnswers drawdown, String message) {
-        members.activeMembers(organizationId)
-                .forEach(member -> notices.send(member.userId(), "drawdown:" + drawdown.id(), message));
+        send(organizationId, "drawdown:" + drawdown.id(), message);
+    }
+
+    private void send(long organizationId, String subjectRef, String message) {
+        members.activeMembers(organizationId).forEach(member -> notices.send(member.userId(), subjectRef, message));
     }
 
     private static String yen(BigDecimal amount) {

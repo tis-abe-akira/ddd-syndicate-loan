@@ -68,6 +68,16 @@ describe('NoticeBox', () => {
     expect(within(status).queryByRole('link', { name: /拠出の依頼を開く/ })).not.toBeInTheDocument()
   })
 
+  it('offers the borrower no way out of the notice that a drawdown was executed (UC-018 step 7, #104)', async () => {
+    const opened = { id: 6, kind: 'OTHER',
+      message: 'ドローダウン(実行日 2026-12-14)が実行されました。引き出した額は 10,000,000 円です。',
+      subjectRef: 'repayment-schedule:1401', createdAt: '2026-12-14T10:05:00', readAt: '2026-12-14T10:10:00' }
+    await renderBox({ opened })
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent('ドローダウン(実行日 2026-12-14)が実行されました。引き出した額は 10,000,000 円です。')
+    expect(within(status).queryByRole('link')).not.toBeInTheDocument()
+  })
+
   it('offers no way out of a notice about nothing (BR-005)', async () => {
     await renderBox({ opened: noticeList().notices[1] })
     expect(within(screen.getByRole('status')).queryByRole('link')).not.toBeInTheDocument()

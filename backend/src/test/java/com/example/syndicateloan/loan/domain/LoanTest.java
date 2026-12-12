@@ -20,12 +20,12 @@ class LoanTest {
 
     @Test
     @UseCase(id = "UC-018", businessRules = {"BR-003"})
-    void the_first_drawdown_makes_a_loan_holding_the_contributions() {
+    void the_first_drawdown_makes_a_loan_holding_the_contributions_and_being_repaid() {
         Loan loan = Loan.open(7).drawdown(pie(6_000_000, 4_000_000), FACILITY);
 
         assertThat(loan.id()).isNull();
         assertThat(loan.facilityId()).isEqualTo(7);
-        assertThat(loan.status()).isEqualTo(LoanStatus.DRAFT);
+        assertThat(loan.status()).isEqualTo(LoanStatus.ACTIVE);
         assertThat(loan.sharePie().shares()).containsExactlyInAnyOrderEntriesOf(
                 Map.of(A, BigDecimal.valueOf(6_000_000), B, BigDecimal.valueOf(4_000_000)));
         assertThat(loan.principalBalance()).isEqualByComparingTo("10000000");
@@ -76,11 +76,12 @@ class LoanTest {
     }
 
     @Test
-    @UseCase(id = "UC-018", businessRules = {"BR-009"})
-    void a_loan_without_payments_yet_keeps_its_status() {
+    @UseCase(id = "UC-018", businessRules = {"BR-003"})
+    void a_loan_does_not_wait_for_its_first_payment_to_be_repaid() {
+        // #102: the first execution, not the first payment (UC-019), makes the loan being repaid
         Loan loan = new Loan(31L, 7, LoanStatus.DRAFT, pie(1_000_000, 0), 0);
 
-        assertThat(loan.drawdown(pie(1_000_000, 0), FACILITY).status()).isEqualTo(LoanStatus.DRAFT);
+        assertThat(loan.drawdown(pie(1_000_000, 0), FACILITY).status()).isEqualTo(LoanStatus.ACTIVE);
     }
 
     private static SharePie pie(long a, long b) {

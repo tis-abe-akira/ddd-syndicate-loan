@@ -126,6 +126,9 @@ class UC018ExecuteDrawdownApiTest {
     private static final long ATOMIC_SHORT = 18415;
     /** A 辞退(版 999)/ B 辞退(版 998)。合計が 200万足りない。版 2。 */
     private static final long REVISIONS = 18416;
+    /** 10万円、元利均等 600か月、年 0%。A・B 5万ずつ確定。最終回より前に元本がなくなる(A9)。版 2。 */
+    private static final long NO_SCHEDULE = 18419;
+    private static final long F_NO_SCHEDULE = 18317;
     private static final long EXECUTED = 18417;
     private static final long CANCELLED = 18418;
     private static final long NO_SUCH_DRAWDOWN = 18499;
@@ -194,6 +197,8 @@ class UC018ExecuteDrawdownApiTest {
         assertThat(loanCount(F_READY)).isEqualTo(1);
         assertThat(loanShares(F_READY)).containsExactlyInAnyOrderEntriesOf(Map.of(
                 A, 5_000_000L, B, 3_000_000L, LEAD, 2_000_000L));
+        // BR-003: 初回の実行で作ったローンは返済中
+        assertThat(loanStatus(F_READY)).isEqualTo("ACTIVE");
         // step 8 / BR-005、BR-007、C-005: 返済予定表(回、返済日、元本、利息、支払額)
         List<String> expected = List.of(
                 "1 2027-01-04 828760 10000 838760", // 1/3 は日曜で 1/1〜1/3 → 1/4
@@ -253,10 +258,15 @@ class UC018ExecuteDrawdownApiTest {
     void tells_the_borrower_and_every_participant_that_the_drawdown_was_executed() {
         assertThat(execute(SECOND, LEAD_USER, 3, 1)).hasStatusOk();
 
-        // step 7: 借り手と、各参加金融機関(辞退した B も)に届く。無効な利用者には届かない
-        assertThat(noticedOrganizations(SECOND)).containsExactlyInAnyOrder(BORROWER, A, B, LEAD);
-        assertThat(noticeRecipients(SECOND)).contains(BORROWER_USER, A_USER, LEAD_USER, B_MANAGER)
-                .doesNotContain(LEAD_RETIRED, BORROWER_RETIRED, OTHER_BANK_USER);
+        // step 7: 各参加金融機関(辞退した B も)に、ドローダウンについて届く。無効な利用者には届かない
+        assertThat(noticedOrganizations(SECOND)).containsExactlyInAnyOrder(A, B, LEAD);
+        assertThat(noticeRecipients(SECOND)).contains(A_USER, LEAD_USER, B_MANAGER)
+                .doesNotContain(LEAD_RETIRED, OTHER_BANK_USER, BORROWER_USER);
+        // step 7(#104): 借り手には、拠出の依頼(UC-017)ではなく返済予定表について届く。借り手の画面(UC-008)は
+        // まだないので、お知らせから開くものはない。無効な利用者には届かない
+        assertThat(noticedOrganizations("repayment-schedule:" + SECOND)).containsExactly(BORROWER);
+        assertThat(jdbc.queryForList("select recipient_id from notification.notice where subject_ref = ?",
+                Long.class, "repayment-schedule:" + SECOND)).contains(BORROWER_USER).doesNotContain(BORROWER_RETIRED);
     }
 
     @Test
@@ -363,6 +373,100 @@ class UC018ExecuteDrawdownApiTest {
 
         assertProblem(result, 409, "/problems/business-rule");
         assertThat(state(UNCONFIRMED, 18306)).isEqualTo(before);
+        assertThat(open(UNCONFIRMED, LEAD_USER)).bodyJson().extractingPath("$.respecifiable").isEqualTo(false);
+    }
+
+    @Test
+    @UseCase(id = "UC-018", scenario = "A1: 未確定の回答がある", businessRules = {"BR-011"})
+    void the_requested_amounts_are_not_specified_again_while_an_answer_is_in_approval() {
+        // B の回答の稟議 18481 は承認中(否決も差し戻しもされていない)
+        MvcTestResult opened = open(LAST_ANSWER, LEAD_USER);
+        assertThat(contributionField(opened, B, "approvalStalled")).isEqualTo(false);
+        assertThat(opened).bodyJson().extractingPath("$.respecifiable").isEqualTo(false);
+        String before = state(LAST_ANSWER, 18311);
+
+        MvcTestResult result = respecify(LAST_ANSWER, LEAD_USER, 1, Map.of(A, "1000000", B, "2000000"));
+
+        assertProblem(result, 409, "/problems/business-rule");
+        assertThat(state(LAST_ANSWER, 18311)).isEqualTo(before);
+    }
+
+    @Test
+    @UseCase(id = "UC-018", scenario = "A1: 未確定の回答がある", businessRules = {"BR-011"})
+    void asks_again_a_participant_whose_answer_was_rejected() {
+        decide(LAST_ANSWER_REQUEST, B_MANAGER, "REJECT");
+
+        // A1 step 1、2: B の回答は確定せず、回答の稟議が否決されたので、依頼額を指定し直せる
+        MvcTestResult opened = open(LAST_ANSWER, LEAD_USER);
+        assertThat(opened).bodyJson().extractingPath("$.blockedReason").asString().isEqualTo("UNCONFIRMED_ANSWERS");
+        assertThat(contributionField(opened, B, "approvalStalled")).isEqualTo(true);
+        assertThat(contributionField(opened, A, "approvalStalled")).isEqualTo(false);
+        assertThat(opened).bodyJson().extractingPath("$.respecifiable").isEqualTo(true);
+
+        // A 200万 → 100万、B 100万 → 200万
+        MvcTestResult result = respecify(LAST_ANSWER, LEAD_USER, 1, Map.of(A, "1000000", B, "2000000"));
+
+        assertThat(result).hasStatusOk();
+        // BR-011 / UC-017 BR-005: 依頼額を変えた参加金融機関は、版が変わり、回答が未回答に戻る
+        assertThat(contribution(LAST_ANSWER, A)).containsExactly("1000000", "PENDING", null, "2", null);
+        assertThat(contribution(LAST_ANSWER, B)).containsExactly("2000000", "PENDING", null, "2", null);
+        // A2 step 4(UC-016 BR-010): 依頼額を変えた参加金融機関に、拠出の依頼が届く
+        assertThat(noticedOrganizations(LAST_ANSWER)).containsExactlyInAnyOrder(A, B);
+        // 新しい依頼額への回答の稟議はまだないので、止まっていない
+        assertThat(contributionField(result, B, "approvalStalled")).isEqualTo(false);
+        assertThat(result).bodyJson().extractingPath("$.respecifiable").isEqualTo(false);
+        // B は新しい依頼額に回答し直せる(UC-017)
+        MvcTestResult answer = mvc.get().uri("/api/drawdowns/{id}/contribution", LAST_ANSWER)
+                .header("X-Acting-User", String.valueOf(B_MANAGER))
+                .exchange();
+        assertThat(answer).bodyJson().extractingPath("$.requestRevision").asNumber().isEqualTo(2);
+        assertThat(answer).bodyJson().extractingPath("$.blockedReason").isNull();
+    }
+
+    @Test
+    @UseCase(id = "UC-018", scenario = "A1: 未確定の回答がある", businessRules = {"BR-011"})
+    void asks_again_a_participant_whose_answer_was_sent_back() {
+        decide(LAST_ANSWER_REQUEST, B_MANAGER, "SEND_BACK");
+
+        MvcTestResult opened = open(LAST_ANSWER, LEAD_USER);
+        assertThat(contributionField(opened, B, "approvalStalled")).isEqualTo(true);
+        assertThat(opened).bodyJson().extractingPath("$.respecifiable").isEqualTo(true);
+
+        // A 200万 → 250万、B 100万 → 50万
+        MvcTestResult result = respecify(LAST_ANSWER, LEAD_USER, 1, Map.of(A, "2500000", B, "500000"));
+
+        assertThat(result).hasStatusOk();
+        assertThat(contribution(LAST_ANSWER, B)).containsExactly("500000", "PENDING", null, "2", null);
+        assertThat(noticedOrganizations(LAST_ANSWER)).containsExactlyInAnyOrder(A, B);
+    }
+
+    @Test
+    @UseCase(id = "UC-018", scenario = "A1: 未確定の回答がある", businessRules = {"BR-011"})
+    void the_same_amounts_as_now_change_nothing() {
+        decide(LAST_ANSWER_REQUEST, B_MANAGER, "REJECT");
+        String before = state(LAST_ANSWER, 18311);
+
+        // BR-011: A の確定 200万と、確定していない B の依頼額 100万(変えない)で 300万
+        MvcTestResult result = respecify(LAST_ANSWER, LEAD_USER, 1, Map.of(A, "2000000", B, "1000000"));
+
+        // 今の依頼額と同じ額は変えない扱い: 版は変わらず、回答は戻らず、お知らせも届かない
+        assertThat(result).hasStatusOk();
+        assertThat(state(LAST_ANSWER, 18311)).isEqualTo(before);
+        assertThat(result).bodyJson().extractingPath("$.version").asNumber().isEqualTo(1);
+        assertThat(contributionField(result, B, "approvalStalled")).isEqualTo(true);
+    }
+
+    @Test
+    @UseCase(id = "UC-018", scenario = "A1: 未確定の回答がある", businessRules = {"BR-011"})
+    void counts_an_unconfirmed_participant_whose_amount_is_not_changed_with_its_requested_amount() {
+        decide(LAST_ANSWER_REQUEST, B_MANAGER, "REJECT");
+        String before = state(LAST_ANSWER, 18311);
+
+        // A 300万と、変えない B の依頼額 100万で 400万。引き出す額 300万に合わない
+        MvcTestResult result = respecify(LAST_ANSWER, LEAD_USER, 1, Map.of(A, "3000000", B, "1000000"));
+
+        assertInvalid(result, "contributions");
+        assertThat(state(LAST_ANSWER, 18311)).isEqualTo(before);
     }
 
     // ---------------------------------------------------------------- A2: 合計が合わず、依頼額を指定し直す
@@ -694,6 +798,89 @@ class UC018ExecuteDrawdownApiTest {
         assertThat(result).hasStatusOk();
         assertThat(drawdownStatus(YESTERDAY)).isEqualTo("CANCELLED");
         assertThat(noticedOrganizations(YESTERDAY)).containsExactlyInAnyOrder(A, B);
+    }
+
+    // ---------------------------------------------------------------- A10、BR-002: 実行日が銀行営業日でなくなった
+
+    @Test
+    @UseCase(id = "UC-018", scenario = "A10: 実行日が銀行営業日でなくなった", businessRules = {"BR-002"},
+            requirements = {"C-005"})
+    void executes_when_the_holiday_registered_after_the_request_is_another_day() {
+        // 実行日の翌日 2026-12-04 が祝日になっても、実行日 2026-12-03 は銀行営業日のまま
+        registerHoliday("2026-12-04");
+        assertThat(open(READY, LEAD_USER)).bodyJson().extractingPath("$.blockedReason").isNull();
+
+        assertThat(execute(READY, LEAD_USER, 3, null)).hasStatusOk();
+        assertThat(drawdownStatus(READY)).isEqualTo("EXECUTED");
+    }
+
+    @Test
+    @UseCase(id = "UC-018", scenario = "A10: 実行日が銀行営業日でなくなった", businessRules = {"BR-002", "BR-011"},
+            requirements = {"C-005"})
+    void refuses_to_execute_when_the_drawdown_date_became_a_holiday() {
+        String before = state(READY, F_READY);
+        registerHoliday("2026-12-03");
+
+        // A10 step 1: 実行日が銀行営業日でないので、実行できず、取り消すだけ
+        MvcTestResult opened = open(READY, LEAD_USER);
+        assertThat(opened).bodyJson().extractingPath("$.blockedReason").asString()
+                .isEqualTo("DRAWDOWN_DATE_NOT_BUSINESS_DAY");
+        assertThat(opened).bodyJson().extractingPath("$.respecifiable").isEqualTo(false);
+        MvcTestResult result = execute(READY, LEAD_USER, 3, null);
+
+        assertProblem(result, 409, "/problems/business-rule");
+        assertThat(result).bodyJson().extractingPath("$.reason").asString().isEqualTo("DRAWDOWN_DATE_NOT_BUSINESS_DAY");
+        assertThat(result).bodyJson().extractingPath("$.drawdownDate").asString().isEqualTo("2026-12-03");
+        assertThat(state(READY, F_READY)).isEqualTo(before);
+        assertThat(loanCount(F_READY)).isZero();
+        // 合計が合わなくても、依頼額は指定し直せない(取り消すだけ)
+        String shortBefore = state(SHORT, F_SHORT);
+        assertThat(open(SHORT, LEAD_USER)).bodyJson().extractingPath("$.respecifiable").isEqualTo(false);
+        assertProblem(respecify(SHORT, LEAD_USER, 3, Map.of(A, "5000000", B, "3000000", LEAD, "2000000")), 409,
+                "/problems/business-rule");
+        assertThat(state(SHORT, F_SHORT)).isEqualTo(shortBefore);
+    }
+
+    @Test
+    @UseCase(id = "UC-018", scenario = "A10: 実行日が銀行営業日でなくなった", businessRules = {"BR-002"})
+    void a_drawdown_date_that_became_a_holiday_is_only_cancelled_even_before_the_day() {
+        registerHoliday("2026-12-04");
+
+        assertThat(open(TOMORROW, LEAD_USER)).bodyJson().extractingPath("$.blockedReason").asString()
+                .isEqualTo("DRAWDOWN_DATE_NOT_BUSINESS_DAY");
+    }
+
+    @Test
+    @UseCase(id = "UC-018", scenario = "A10: 実行日が銀行営業日でなくなった", businessRules = {"BR-002", "BR-010"})
+    void cancels_a_drawdown_whose_date_became_a_holiday_and_tells_every_participant() {
+        registerHoliday("2026-12-03");
+
+        // A10 step 2、3
+        MvcTestResult result = cancel(READY, LEAD_USER, 3);
+
+        assertThat(result).hasStatusOk();
+        assertThat(drawdownStatus(READY)).isEqualTo("CANCELLED");
+        assertThat(noticedOrganizations(READY)).containsExactlyInAnyOrder(A, B, LEAD);
+    }
+
+    // ---------------------------------------------------------------- A9、BR-005: 返済予定表を作れない
+
+    @Test
+    @UseCase(id = "UC-018", scenario = "A9: 返済予定表を作れない", businessRules = {"BR-005"})
+    void refuses_to_execute_when_the_principal_would_run_out_before_the_last_installment() {
+        // 10万円を 0% で 600回: 毎回 167円(10万 ÷ 600 の切り上げ)では、599回で 100,033円になり元本を超える
+        MvcTestResult opened = open(NO_SCHEDULE, LEAD_USER);
+        assertThat(opened).bodyJson().extractingPath("$.blockedReason").asString().isEqualTo("SCHEDULE_NOT_POSSIBLE");
+        String before = state(NO_SCHEDULE, F_NO_SCHEDULE);
+
+        MvcTestResult result = execute(NO_SCHEDULE, LEAD_USER, 2, null);
+
+        // A9 step 1: ローンも返済予定表も変えない
+        assertProblem(result, 409, "/problems/business-rule");
+        assertThat(result).bodyJson().extractingPath("$.reason").asString().isEqualTo("SCHEDULE_NOT_POSSIBLE");
+        assertThat(state(NO_SCHEDULE, F_NO_SCHEDULE)).isEqualTo(before);
+        assertThat(loanCount(F_NO_SCHEDULE)).isZero();
+        assertThat(persistedSchedule(NO_SCHEDULE)).isEmpty();
     }
 
     // ---------------------------------------------------------------- A7、NFR-003: 別の操作
@@ -1052,6 +1239,15 @@ class UC018ExecuteDrawdownApiTest {
                 BigDecimal.class, drawdownId);
     }
 
+    private String loanStatus(long facilityId) {
+        return jdbc.queryForObject("select status from loan.loan where facility_id = ?", String.class, facilityId);
+    }
+
+    /** UC-002: 依頼の後に、祝日が登録された。 */
+    private void registerHoliday(String date) {
+        jdbc.update("insert into shared.holiday (holiday, name) values (?::date, 'UC018 後から決まった休日')", date);
+    }
+
     private int loanCount(long facilityId) {
         return jdbc.queryForObject("select count(*) from loan.loan where facility_id = ?", Integer.class, facilityId);
     }
@@ -1115,11 +1311,16 @@ class UC018ExecuteDrawdownApiTest {
 
     /** ドローダウンについてのお知らせを受け取った利用者の、利用組織(重複なし)。 */
     private List<Long> noticedOrganizations(long drawdownId) {
+        return noticedOrganizations("drawdown:" + drawdownId);
+    }
+
+    /** お知らせを受け取った利用者の、利用組織(重複なし)。 */
+    private List<Long> noticedOrganizations(String subjectRef) {
         return jdbc.queryForList("""
                 select distinct u.organization_id from notification.notice n
                 join organization.app_user u on u.id = n.recipient_id
                 where n.subject_ref = ?
-                """, Long.class, "drawdown:" + drawdownId);
+                """, Long.class, subjectRef);
     }
 
     /** UC-017 BR-003: 回答がそろったお知らせ(ドローダウンの実行の画面に移る)を受け取った利用者。 */

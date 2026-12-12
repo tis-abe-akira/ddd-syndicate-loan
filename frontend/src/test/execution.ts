@@ -22,15 +22,16 @@ export function executionView(overrides: Partial<DrawdownExecutionView> = {}): D
     repaymentCycle: 'MONTHLY',
     contributions: [
       { organizationId: 1001, organizationName: 'さくら銀行', requestedAmount: 2_000_000, requestRevision: 1,
-        answer: 'ACCEPTED', confirmedAmount: 2_000_000, contributionRoom: 20_000_000 },
+        answer: 'ACCEPTED', confirmedAmount: 2_000_000, contributionRoom: 20_000_000, approvalStalled: false },
       { organizationId: 1002, organizationName: 'みなと信託銀行', requestedAmount: 5_000_000, requestRevision: 1,
-        answer: 'ACCEPTED', confirmedAmount: 5_000_000, contributionRoom: 6_000_000 },
+        answer: 'ACCEPTED', confirmedAmount: 5_000_000, contributionRoom: 6_000_000, approvalStalled: false },
       { organizationId: 1003, organizationName: 'あおば生命保険', requestedAmount: 3_000_000, requestRevision: 1,
-        answer: 'ACCEPTED', confirmedAmount: 3_000_000, contributionRoom: 30_000_000 },
+        answer: 'ACCEPTED', confirmedAmount: 3_000_000, contributionRoom: 30_000_000, approvalStalled: false },
     ],
     confirmedTotal: 10_000_000,
     difference: 0,
     blockedReason: null,
+    respecifiable: false,
     loanVersion: null,
     loanShares: [],
     principalBalance: 0,
@@ -50,6 +51,25 @@ export function shortView(): DrawdownExecutionView {
     confirmedTotal: 7_000_000,
     difference: -3_000_000,
     blockedReason: 'AMOUNT_MISMATCH',
+    respecifiable: true,
+  }
+}
+
+/**
+ * A1: みなと信託銀行 is confirmed; あおば生命保険's answer is not, its approval having been rejected or sent back, so the
+ * requested amounts may be specified again (BR-011).
+ */
+export function stuckView(): DrawdownExecutionView {
+  const view = executionView()
+  return {
+    ...view,
+    contributions: view.contributions.map((c) =>
+      c.organizationId === 1003 ? { ...c, answer: 'PENDING' as const, confirmedAmount: null, approvalStalled: true } : c,
+    ),
+    confirmedTotal: 7_000_000,
+    difference: null,
+    blockedReason: 'UNCONFIRMED_ANSWERS',
+    respecifiable: true,
   }
 }
 

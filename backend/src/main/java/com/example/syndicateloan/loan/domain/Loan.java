@@ -23,7 +23,10 @@ public record Loan(Long id, long facilityId, LoanStatus status, SharePie sharePi
         Objects.requireNonNull(sharePie, "sharePie");
     }
 
-    /** UC-018 BR-003: 初回のドローダウンの実行で作るローン(まだ記録していない)。シェアパイは空。 */
+    /**
+     * UC-018 BR-003: 初回のドローダウンの実行で作るローン(まだ記録していない)。シェアパイは空で、まだ引き出して
+     * いないので DRAFT。{@link #drawdown} で返済中(ACTIVE)になる。
+     */
     public static Loan open(long facilityId) {
         return new Loan(null, facilityId, LoanStatus.DRAFT, new SharePie(Map.of()), 0);
     }
@@ -51,8 +54,18 @@ public record Loan(Long id, long facilityId, LoanStatus status, SharePie sharePi
                         "拠出を足すと、ローンの持分がファシリティの持分を超える参加金融機関があるため、実行できません。");
             }
         });
+        return new Loan(id, facilityId, statusAfterDrawdown(drawn), drawn, version);
+    }
+
+    private LoanStatus statusAfterDrawdown(SharePie drawn) {
+        // UC-018 BR-003: The first execution makes the loan being repaid (#102).
+        if (status == LoanStatus.DRAFT) {
+            return LoanStatus.ACTIVE;
+        }
         // UC-018 BR-009: A paid-off loan is being repaid again once its balance is above zero.
-        LoanStatus next = status == LoanStatus.COMPLETED && drawn.total().signum() > 0 ? LoanStatus.ACTIVE : status;
-        return new Loan(id, facilityId, next, drawn, version);
+        if (status == LoanStatus.COMPLETED && drawn.total().signum() > 0) {
+            return LoanStatus.ACTIVE;
+        }
+        return status;
     }
 }

@@ -31,9 +31,7 @@ final class ContributionApprovalSubject {
     /** 拠出の依頼への回答を、稟議の中身にする。 */
     static ApprovalSubject of(ContributionRequest request, ContributionReply reply) {
         DrawdownContribution contribution = request.contribution();
-        // UC-017 BR-004: the subject is the drawdown, the participant and the revision of the amount.
-        String subjectRef = "drawdown-contribution:" + request.drawdownId() + ":" + contribution.organizationId()
-                + ":" + contribution.requestRevision();
+        String subjectRef = ref(contribution);
         String title = "ドローダウン #" + request.drawdownId() + "(実行日 " + request.terms().drawdownDate()
                 + ")への拠出の回答";
         // UC-017 BR-004: the route attribute is the amount; the credit score waits for its source (#91).
@@ -44,6 +42,13 @@ final class ContributionApprovalSubject {
                 ANSWER, reply.answer().name(),
                 CONTRIBUTION_AMOUNT, reply.amount().toPlainString());
         return new ApprovalSubject(SUBJECT_TYPE, subjectRef, title, attributes, conditions);
+    }
+
+    /** 拠出の今の依頼額への、回答の稟議の対象。 */
+    static String ref(DrawdownContribution contribution) {
+        // UC-017 BR-004: the subject is the drawdown, the participant and the revision of the amount.
+        return "drawdown-contribution:" + contribution.drawdownId() + ":" + contribution.organizationId() + ":"
+                + contribution.requestRevision();
     }
 
     /** 稟議の対象が拠出の回答なら、その拠出。ほかの種類の稟議なら空。 */
