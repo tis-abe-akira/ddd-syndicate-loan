@@ -109,6 +109,27 @@ describe('FacilityFormation', () => {
     expect(screen.queryByRole('link', { name: 'ドローダウンを依頼する' })).not.toBeInTheDocument()
   })
 
+  it('offers to record a repayment of the loan from a fixed facility (UC-019 step 1)', async () => {
+    const view = formationView({
+      blockedReason: 'FACILITY_LOCKED',
+      facility: { id: 1, status: 'FIXED', underApproval: false, commitmentAmount: 2_000_000_000, startDate: '2027-04-01', endDate: '2028-03-31', version: 5 },
+    })
+    await renderWithRouter(
+      <FacilityFormation view={view} submitting={false} error={null} formed={undefined} onSubmit={vi.fn()} onReload={vi.fn()} onRevise={vi.fn()} onDraft={vi.fn()} />,
+    )
+    expect(screen.getByRole('link', { name: '返済の入金を記録する' })).toHaveAttribute('href', '/facilities/1/repayment')
+  })
+
+  it('does not offer to record a repayment from a facility under approval', () => {
+    renderForm({
+      view: formationView({
+        blockedReason: 'FACILITY_LOCKED',
+        facility: { id: 1, status: 'DRAFT', underApproval: true, commitmentAmount: 2_000_000_000, startDate: '2027-04-01', endDate: '2028-03-31', version: 5 },
+      }),
+    })
+    expect(screen.queryByRole('link', { name: '返済の入金を記録する' })).not.toBeInTheDocument()
+  })
+
   it('shows the registered share pie and lets the user revise it (step 6)', async () => {
     const { onRevise } = renderForm({ formed: formedFacility() })
     expect(screen.getByText('組成中として登録しました')).toBeInTheDocument()

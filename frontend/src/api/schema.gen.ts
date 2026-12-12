@@ -52,6 +52,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/facilities/{facilityId}/repayment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["open_1"];
+        put?: never;
+        post: operations["record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/facilities/{facilityId}/drawdowns": {
         parameters: {
             query?: never;
@@ -91,7 +107,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["open_1"];
+        get: operations["open_2"];
         put?: never;
         post: operations["execute"];
         delete?: never;
@@ -283,7 +299,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["open_2"];
+        get: operations["open_3"];
         put?: never;
         post?: never;
         delete?: never;
@@ -532,6 +548,84 @@ export interface components {
             /** Format: date-time */
             listedAt: string;
         };
+        RepaymentRequest: {
+            /** Format: int32 */
+            loanVersion: number | null;
+            /** Format: int64 */
+            scheduleItemId: number | null;
+            /** Format: date */
+            receivedOn: string | null;
+            amount: number | null;
+        };
+        Distribution: {
+            /** Format: int64 */
+            organizationId: number;
+            organizationName: string;
+            principal: number;
+            interest: number;
+        };
+        DueItem: {
+            /** Format: int64 */
+            scheduleItemId: number;
+            /** Format: int64 */
+            drawdownId: number;
+            /** Format: date */
+            drawdownDate: string;
+            /** Format: int32 */
+            installmentNo: number;
+            /** Format: date */
+            dueDate: string;
+            principal: number;
+            interest: number;
+            payment: number;
+        };
+        LoanShare: {
+            /** Format: int64 */
+            organizationId: number;
+            organizationName: string;
+            amount: number;
+        };
+        RecordedRepayment: {
+            /** Format: int64 */
+            repaymentId: number;
+            /** Format: int64 */
+            scheduleItemId: number;
+            /** Format: int64 */
+            drawdownId: number;
+            /** Format: int32 */
+            installmentNo: number;
+            /** Format: date */
+            dueDate: string;
+            /** Format: date */
+            receivedOn: string;
+            principal: number;
+            interest: number;
+            /** Format: int64 */
+            recordedBy: number;
+            /** Format: date-time */
+            recordedAt: string;
+            distributions: components["schemas"]["Distribution"][];
+        };
+        RecordedRepaymentView: {
+            repayment: components["schemas"]["RecordedRepayment"];
+            recording: components["schemas"]["RepaymentRecordingView"];
+        };
+        RepaymentRecordingView: {
+            /** Format: int64 */
+            facilityId: number;
+            /** Format: int64 */
+            dealId: number;
+            currency: string;
+            /** Format: date */
+            today: string;
+            /** @enum {string|null} */
+            loanStatus: "DRAFT" | "ACTIVE" | "OVERDUE" | "COMPLETED" | null;
+            /** Format: int32 */
+            loanVersion: number | null;
+            loanShares: components["schemas"]["LoanShare"][];
+            principalBalance: number;
+            items: components["schemas"]["DueItem"][];
+        };
         ContributionRequest: {
             /** Format: int64 */
             organizationId: number;
@@ -635,12 +729,6 @@ export interface components {
             principal: number;
             interest: number;
             payment: number;
-        };
-        LoanShare: {
-            /** Format: int64 */
-            organizationId: number;
-            organizationName: string;
-            amount: number;
         };
         DrawdownExecutionRequest: {
             /** Format: int32 */
@@ -1215,6 +1303,54 @@ export interface operations {
             };
         };
     };
+    open_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                facilityId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RepaymentRecordingView"];
+                };
+            };
+        };
+    };
+    record: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                facilityId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RecordedRepaymentView"];
+                };
+            };
+        };
+    };
     request: {
         parameters: {
             query?: never;
@@ -1267,7 +1403,7 @@ export interface operations {
             };
         };
     };
-    open_1: {
+    open_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -1585,7 +1721,7 @@ export interface operations {
             };
         };
     };
-    open_2: {
+    open_3: {
         parameters: {
             query?: never;
             header?: never;

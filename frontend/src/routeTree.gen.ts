@@ -18,6 +18,7 @@ import { Route as DealsDealIdFacilityRouteImport } from './routes/deals.$dealId.
 import { Route as DrawdownsDrawdownIdContributionRouteImport } from './routes/drawdowns.$drawdownId.contribution'
 import { Route as DrawdownsDrawdownIdExecutionRouteImport } from './routes/drawdowns.$drawdownId.execution'
 import { Route as FacilitiesFacilityIdDrawdownRouteImport } from './routes/facilities.$facilityId.drawdown'
+import { Route as FacilitiesFacilityIdRepaymentRouteImport } from './routes/facilities.$facilityId.repayment'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -67,6 +68,12 @@ const FacilitiesFacilityIdDrawdownRoute =
     path: '/facilities/$facilityId/drawdown',
     getParentRoute: () => rootRouteImport,
   } as any)
+const FacilitiesFacilityIdRepaymentRoute =
+  FacilitiesFacilityIdRepaymentRouteImport.update({
+    id: '/facilities/$facilityId/repayment',
+    path: '/facilities/$facilityId/repayment',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -78,6 +85,7 @@ export interface FileRoutesByFullPath {
   '/drawdowns/$drawdownId/contribution': typeof DrawdownsDrawdownIdContributionRoute
   '/drawdowns/$drawdownId/execution': typeof DrawdownsDrawdownIdExecutionRoute
   '/facilities/$facilityId/drawdown': typeof FacilitiesFacilityIdDrawdownRoute
+  '/facilities/$facilityId/repayment': typeof FacilitiesFacilityIdRepaymentRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -89,6 +97,7 @@ export interface FileRoutesByTo {
   '/drawdowns/$drawdownId/contribution': typeof DrawdownsDrawdownIdContributionRoute
   '/drawdowns/$drawdownId/execution': typeof DrawdownsDrawdownIdExecutionRoute
   '/facilities/$facilityId/drawdown': typeof FacilitiesFacilityIdDrawdownRoute
+  '/facilities/$facilityId/repayment': typeof FacilitiesFacilityIdRepaymentRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -101,6 +110,7 @@ export interface FileRoutesById {
   '/drawdowns/$drawdownId/contribution': typeof DrawdownsDrawdownIdContributionRoute
   '/drawdowns/$drawdownId/execution': typeof DrawdownsDrawdownIdExecutionRoute
   '/facilities/$facilityId/drawdown': typeof FacilitiesFacilityIdDrawdownRoute
+  '/facilities/$facilityId/repayment': typeof FacilitiesFacilityIdRepaymentRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -114,6 +124,7 @@ export interface FileRouteTypes {
     | '/drawdowns/$drawdownId/contribution'
     | '/drawdowns/$drawdownId/execution'
     | '/facilities/$facilityId/drawdown'
+    | '/facilities/$facilityId/repayment'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -125,6 +136,7 @@ export interface FileRouteTypes {
     | '/drawdowns/$drawdownId/contribution'
     | '/drawdowns/$drawdownId/execution'
     | '/facilities/$facilityId/drawdown'
+    | '/facilities/$facilityId/repayment'
   id:
     | '__root__'
     | '/'
@@ -136,6 +148,7 @@ export interface FileRouteTypes {
     | '/drawdowns/$drawdownId/contribution'
     | '/drawdowns/$drawdownId/execution'
     | '/facilities/$facilityId/drawdown'
+    | '/facilities/$facilityId/repayment'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -148,6 +161,7 @@ export interface RootRouteChildren {
   DrawdownsDrawdownIdContributionRoute: typeof DrawdownsDrawdownIdContributionRoute
   DrawdownsDrawdownIdExecutionRoute: typeof DrawdownsDrawdownIdExecutionRoute
   FacilitiesFacilityIdDrawdownRoute: typeof FacilitiesFacilityIdDrawdownRoute
+  FacilitiesFacilityIdRepaymentRoute: typeof FacilitiesFacilityIdRepaymentRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -215,6 +229,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof FacilitiesFacilityIdDrawdownRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/facilities/$facilityId/repayment': {
+      id: '/facilities/$facilityId/repayment'
+      path: '/facilities/$facilityId/repayment'
+      fullPath: '/facilities/$facilityId/repayment'
+      preLoaderRoute: typeof FacilitiesFacilityIdRepaymentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -228,6 +249,7 @@ const rootRouteChildren: RootRouteChildren = {
   DrawdownsDrawdownIdContributionRoute: DrawdownsDrawdownIdContributionRoute,
   DrawdownsDrawdownIdExecutionRoute: DrawdownsDrawdownIdExecutionRoute,
   FacilitiesFacilityIdDrawdownRoute: FacilitiesFacilityIdDrawdownRoute,
+  FacilitiesFacilityIdRepaymentRoute: FacilitiesFacilityIdRepaymentRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

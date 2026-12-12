@@ -32,10 +32,14 @@ export function BlockedNotice({ reason, facility }: { reason: BlockedReason; fac
         </p>
       )}
       {facility?.status === 'FIXED' && (
-        // UC-016 step 1: a fixed facility can be drawn from.
+        // UC-016 step 1: a fixed facility can be drawn from. UC-019 step 1: the repayments of its loan are recorded
+        // from here too.
         <div className="row">
           <Link to="/facilities/$facilityId/drawdown" params={{ facilityId: facility.id }} className="button button-primary">
             ドローダウンを依頼する
+          </Link>
+          <Link to="/facilities/$facilityId/repayment" params={{ facilityId: facility.id }} className="button button-secondary">
+            返済の入金を記録する
           </Link>
         </div>
       )}

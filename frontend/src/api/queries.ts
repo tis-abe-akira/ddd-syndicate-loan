@@ -72,3 +72,11 @@ export const drawdownExecutionQuery = (drawdownId: number, userId: number | unde
     queryFn: () => api.drawdownExecution(drawdownId),
     retry: false,
   })
+
+/** UC-019 step 2 (and A1): the oldest due, unpaid row of each drawdown by due date (BR-008), and the loan's share pie. */
+export const repaymentRecordingQuery = (facilityId: number, userId: number | undefined) =>
+  queryOptions({
+    queryKey: ['repayment-recording', facilityId, userId],
+    queryFn: () => api.repaymentRecording(facilityId),
+    retry: false,
+  })

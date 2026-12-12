@@ -46,6 +46,13 @@ export type ExecutionBlockedReason = NonNullable<DrawdownExecutionView['blockedR
 export type DrawdownExecutionRequest = Schemas['DrawdownExecutionRequest']
 export type DrawdownCancellationRequest = Schemas['DrawdownCancellationRequest']
 export type RespecificationRequest = Schemas['RespecificationRequest']
+export type RepaymentRecordingView = Schemas['RepaymentRecordingView']
+export type DueItem = Schemas['DueItem']
+export type LoanStatus = NonNullable<RepaymentRecordingView['loanStatus']>
+export type RepaymentRequest = Schemas['RepaymentRequest']
+export type RecordedRepaymentView = Schemas['RecordedRepaymentView']
+export type RecordedRepayment = Schemas['RecordedRepayment']
+export type RepaymentDistribution = Schemas['Distribution']
 
 /** A field the backend asks to correct (UC-015 A5). */
 export type FieldError = { field: string; message: string }
@@ -159,4 +166,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
+  // UC-019
+  repaymentRecording: (facilityId: number) => request<RepaymentRecordingView>(`/api/facilities/${facilityId}/repayment`),
+  recordRepayment: (facilityId: number, body: RepaymentRequest) =>
+    request<RecordedRepaymentView>(`/api/facilities/${facilityId}/repayment`, { method: 'POST', body: JSON.stringify(body) }),
 }
