@@ -7,6 +7,7 @@ package com.example.syndicateloan.loan.persistence.jooq.generated.tables;
 import com.example.syndicateloan.loan.persistence.jooq.generated.Keys;
 import com.example.syndicateloan.loan.persistence.jooq.generated.Loan;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.Drawdown.DrawdownPath;
+import com.example.syndicateloan.loan.persistence.jooq.generated.tables.Repayment.RepaymentPath;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.records.RepaymentScheduleItemRecord;
 
 import java.time.LocalDate;
@@ -189,6 +190,19 @@ public class RepaymentScheduleItem extends TableImpl<RepaymentScheduleItemRecord
             _drawdown = new DrawdownPath(this, Keys.REPAYMENT_SCHEDULE_ITEM__REPAYMENT_SCHEDULE_ITEM_DRAWDOWN_ID_FK, null);
 
         return _drawdown;
+    }
+
+    private transient RepaymentPath _repayment;
+
+    /**
+     * Get the implicit to-many join path to the <code>loan.repayment</code>
+     * table
+     */
+    public RepaymentPath repayment() {
+        if (_repayment == null)
+            _repayment = new RepaymentPath(this, null, Keys.REPAYMENT__REPAYMENT_SCHEDULE_ITEM_ID_FK.getInverseKey());
+
+        return _repayment;
     }
 
     @Override

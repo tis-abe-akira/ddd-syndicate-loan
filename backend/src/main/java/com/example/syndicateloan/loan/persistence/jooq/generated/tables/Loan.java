@@ -6,6 +6,7 @@ package com.example.syndicateloan.loan.persistence.jooq.generated.tables;
 
 import com.example.syndicateloan.loan.persistence.jooq.generated.Keys;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.LoanShare.LoanSharePath;
+import com.example.syndicateloan.loan.persistence.jooq.generated.tables.Repayment.RepaymentPath;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.records.LoanRecord;
 
 import java.util.Arrays;
@@ -171,6 +172,19 @@ public class Loan extends TableImpl<LoanRecord> {
             _loanShare = new LoanSharePath(this, null, Keys.LOAN_SHARE__LOAN_SHARE_LOAN_ID_FK.getInverseKey());
 
         return _loanShare;
+    }
+
+    private transient RepaymentPath _repayment;
+
+    /**
+     * Get the implicit to-many join path to the <code>loan.repayment</code>
+     * table
+     */
+    public RepaymentPath repayment() {
+        if (_repayment == null)
+            _repayment = new RepaymentPath(this, null, Keys.REPAYMENT__REPAYMENT_LOAN_ID_FK.getInverseKey());
+
+        return _repayment;
     }
 
     @Override

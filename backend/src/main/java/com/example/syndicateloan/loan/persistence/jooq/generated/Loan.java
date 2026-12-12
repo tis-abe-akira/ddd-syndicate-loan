@@ -7,6 +7,8 @@ package com.example.syndicateloan.loan.persistence.jooq.generated;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.Drawdown;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.DrawdownContribution;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.LoanShare;
+import com.example.syndicateloan.loan.persistence.jooq.generated.tables.Repayment;
+import com.example.syndicateloan.loan.persistence.jooq.generated.tables.RepaymentDistribution;
 import com.example.syndicateloan.loan.persistence.jooq.generated.tables.RepaymentScheduleItem;
 
 import java.util.Arrays;
@@ -53,6 +55,16 @@ public class Loan extends SchemaImpl {
     public final LoanShare LOAN_SHARE = LoanShare.LOAN_SHARE;
 
     /**
+     * The table <code>loan.repayment</code>.
+     */
+    public final Repayment REPAYMENT = Repayment.REPAYMENT;
+
+    /**
+     * The table <code>loan.repayment_distribution</code>.
+     */
+    public final RepaymentDistribution REPAYMENT_DISTRIBUTION = RepaymentDistribution.REPAYMENT_DISTRIBUTION;
+
+    /**
      * The table <code>loan.repayment_schedule_item</code>.
      */
     public final RepaymentScheduleItem REPAYMENT_SCHEDULE_ITEM = RepaymentScheduleItem.REPAYMENT_SCHEDULE_ITEM;
@@ -75,7 +87,8 @@ public class Loan extends SchemaImpl {
         return Arrays.asList(
             Sequences.DRAWDOWN_SEQ,
             Sequences.LOAN_SEQ,
-            Sequences.REPAYMENT_SCHEDULE_ITEM_SEQ
+            Sequences.REPAYMENT_SCHEDULE_ITEM_SEQ,
+            Sequences.REPAYMENT_SEQ
         );
     }
 
@@ -86,6 +99,8 @@ public class Loan extends SchemaImpl {
             DrawdownContribution.DRAWDOWN_CONTRIBUTION,
             com.example.syndicateloan.loan.persistence.jooq.generated.tables.Loan.LOAN_,
             LoanShare.LOAN_SHARE,
+            Repayment.REPAYMENT,
+            RepaymentDistribution.REPAYMENT_DISTRIBUTION,
             RepaymentScheduleItem.REPAYMENT_SCHEDULE_ITEM
         );
     }
