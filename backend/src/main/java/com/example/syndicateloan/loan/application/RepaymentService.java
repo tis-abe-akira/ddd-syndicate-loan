@@ -94,6 +94,7 @@ public class RepaymentService {
         // A row of the facility's schedule belongs to an executed drawdown, which made the loan (UC-018 BR-003).
         Loan loan = existing.orElseThrow();
         // Step 6 (BR-004).
+        // UC-019 BR-007: The acting user and the time are recorded with the repayment.
         Repayment repayment = Repayment.of(loan, item, input.receivedOn(), user.userId(), now,
                 organizations.inRegistrationOrder(loan.sharePie().shares().keySet()));
         // Step 7 (BR-005, BR-007) and step 8 (BR-006). The repayment is written before the loan: should the loan

@@ -40,6 +40,7 @@ public record Repayment(
         Objects.requireNonNull(interest, "interest");
         Objects.requireNonNull(principalDistribution, "principalDistribution");
         Objects.requireNonNull(interestDistribution, "interestDistribution");
+        // UC-019 BR-007: Who recorded the repayment, and when.
         Objects.requireNonNull(recordedAt, "recordedAt");
         // UC-019 Success Postconditions (NFR-001): each distribution adds up to its amount, to the yen.
         if (principalDistribution.total().compareTo(principal) != 0
