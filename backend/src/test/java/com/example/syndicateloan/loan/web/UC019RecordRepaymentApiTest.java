@@ -270,15 +270,19 @@ class UC019RecordRepaymentApiTest {
 
     @Test
     @UseCase(id = "UC-019", scenario = "A3: 入金日が正しくない", businessRules = {"BR-003"})
-    void refuses_a_receipt_the_day_before_the_drawdown_date_and_records_one_on_the_drawdown_date() {
+    void refuses_a_receipt_the_day_before_the_due_date_and_records_one_on_the_due_date() {
         String before = state(MAIN);
 
-        assertInvalid(record(MAIN, LEAD_USER, 2, MAIN_1, "2026-10-04", "21000001"), "receivedOn");
+        // 行の返済日は 2026-11-05(ドローダウンの実行日 2026-10-05 より後)
+        MvcTestResult dayBefore = record(MAIN, LEAD_USER, 2, MAIN_1, "2026-11-04", "21000001");
+        assertInvalid(dayBefore, "receivedOn");
+        // A3 step 1: 満たさない条件として、選んだ行の返済日を示す
+        assertThat(dayBefore).bodyJson().extractingPath("$.errors[0].message").asString().contains("2026-11-05");
         assertThat(state(MAIN)).isEqualTo(before);
 
         // A3 step 2: step 3 に戻り、入金日を直して記録する
-        assertThat(record(MAIN, LEAD_USER, 2, MAIN_1, "2026-10-05", "21000001")).hasStatusOk();
-        assertThat(repayments(MAIN)).containsExactly("19441 2026-10-05 20000000 1000001 19101 2026-12-03 10:00:00");
+        assertThat(record(MAIN, LEAD_USER, 2, MAIN_1, "2026-11-05", "21000001")).hasStatusOk();
+        assertThat(repayments(MAIN)).containsExactly("19441 2026-11-05 20000000 1000001 19101 2026-12-03 10:00:00");
     }
 
     @Test
@@ -312,10 +316,11 @@ class UC019RecordRepaymentApiTest {
         assertThat(state(ORDER)).doesNotContain("19443 ");
     }
 
-    // ---------------------------------------------------------------- BR-001: 返済日、BR-002: 一度だけ
+    // ---------------------------------------------------------------- A7: BR-001 返済日、BR-002 一度だけ
 
     @Test
-    @UseCase(id = "UC-019", businessRules = {"BR-001", "BR-006", "BR-008"}, requirements = {"NFR-001"})
+    @UseCase(id = "UC-019", scenario = "A7: 選んだ行を記録できない", businessRules = {"BR-001", "BR-006", "BR-008"},
+            requirements = {"NFR-001"})
     void refuses_a_row_due_tomorrow_and_records_the_row_due_today() {
         MvcTestResult shown = open(DUE, LEAD_USER);
         // step 2: 返済日が今日の行は示し、明日の行(ほかのドローダウンの1回目)は示さない
@@ -327,6 +332,9 @@ class UC019RecordRepaymentApiTest {
         assertThat(tomorrow).bodyJson().extractingPath("$.reason").asString().isEqualTo("NOT_DUE");
         assertThat(tomorrow).bodyJson().extractingPath("$.scheduleItem.dueDate").asString().isEqualTo("2026-12-04");
         assertThat(state(DUE)).isEqualTo(before);
+
+        // A7 step 2: step 2 に戻ると、返済日が今日の行が示されている
+        assertThat(items(open(DUE, LEAD_USER), "$")).containsExactly(DUE_TODAY);
 
         MvcTestResult today = record(DUE, LEAD_USER, 1, DUE_TODAY, "2026-12-03", "1001000");
         assertThat(today).hasStatusOk();
@@ -340,7 +348,8 @@ class UC019RecordRepaymentApiTest {
     }
 
     @Test
-    @UseCase(id = "UC-019", businessRules = {"BR-002"}, requirements = {"NFR-002"})
+    @UseCase(id = "UC-019", scenario = "A7: 選んだ行を記録できない", businessRules = {"BR-002"},
+            requirements = {"NFR-002"})
     void refuses_a_row_already_paid() {
         String before = state(ORDER);
 
@@ -383,8 +392,7 @@ class UC019RecordRepaymentApiTest {
     }
 
     @Test
-    @UseCase(id = "UC-019", scenario = "A6: 選んだ行より前に入金のない行がある", businessRules = {"BR-004", "BR-006",
-            "BR-008"}, requirements = {"NFR-001"})
+    @UseCase(id = "UC-019", businessRules = {"BR-004", "BR-006", "BR-008"}, requirements = {"NFR-001"})
     void records_the_rows_of_a_drawdown_oldest_first() {
         MvcTestResult first = record(ORDER, LEAD_USER, 1, ORDER_D1_1, "2026-12-03", "1003000");
 
@@ -392,7 +400,7 @@ class UC019RecordRepaymentApiTest {
         // A 300万 / B 200万で按分
         assertThat(distributions(first)).containsExactly(
                 "19002 UC019 参加行A 600000 1800", "19003 UC019 参加行B 400000 1200");
-        // A6 step 2: step 2 に戻ると、同じドローダウンの次の行が示される
+        // step 2 に戻ると、同じドローダウンの次の行が示される
         assertThat(items(first, "$.recording")).containsExactly(ORDER_D2_2, ORDER_D1_2);
         // BR-006: 返済日を過ぎて入金のない行が残っても、このユースケースは遅延中にしない
         assertThat(first).bodyJson().extractingPath("$.recording.loanStatus").asString().isEqualTo("ACTIVE");

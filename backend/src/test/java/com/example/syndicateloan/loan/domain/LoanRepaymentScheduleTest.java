@@ -66,7 +66,7 @@ class LoanRepaymentScheduleTest {
                 .containsExactly(earlier, later);
     }
 
-    // ---------------------------------------------------------------- step 5: BR-001、BR-002、BR-008、A2、A6
+    // ---------------------------------------------------------------- step 5: BR-001、BR-002、BR-008、A2、A6、A7
 
     @Test
     @UseCase(id = "UC-019", businessRules = {"BR-001"})
@@ -85,16 +85,18 @@ class LoanRepaymentScheduleTest {
     }
 
     @Test
-    @UseCase(id = "UC-019", businessRules = {"BR-002"})
+    @UseCase(id = "UC-019", scenario = "A7: 選んだ行を記録できない", businessRules = {"BR-002"})
     void a_paid_row_is_refused() {
         assertThat(SCHEDULE.blocker(D10_1, yen(102_500), TODAY)).contains(RepaymentBlocker.ALREADY_PAID);
     }
 
     @Test
-    @UseCase(id = "UC-019", businessRules = {"BR-001"})
+    @UseCase(id = "UC-019", scenario = "A7: 選んだ行を記録できない", businessRules = {"BR-001", "BR-003"})
     void a_row_due_tomorrow_is_refused_and_one_due_today_is_accepted() {
         LoanRepaymentSchedule schedule = SCHEDULE.paid(102).paid(201);
 
+        // 返済日の来ていない行には、今日以前で返済日以降の入金日がない。入金日(A3)ではなく行(A7)で断る
+        assertThat(schedule.itemFor(input(202L, TODAY, 605_000), TODAY)).isEqualTo(D20_2);
         assertThat(schedule.blocker(D20_2, yen(605_000), TODAY)).contains(RepaymentBlocker.NOT_DUE);
         assertThat(schedule.blocker(D10_3, yen(102_300), TODAY)).isEmpty();
     }
@@ -114,16 +116,16 @@ class LoanRepaymentScheduleTest {
 
     @Test
     @UseCase(id = "UC-019", businessRules = {"BR-003"})
-    void accepts_a_receipt_today_and_one_on_the_drawdown_date() {
+    void accepts_a_receipt_today_and_one_on_the_due_date() {
         assertThat(SCHEDULE.itemFor(input(102L, TODAY, 102_400), TODAY)).isEqualTo(D10_2);
-        assertThat(SCHEDULE.itemFor(input(102L, LocalDate.of(2026, 9, 3), 102_400), TODAY)).isEqualTo(D10_2);
+        assertThat(SCHEDULE.itemFor(input(102L, LocalDate.of(2026, 11, 5), 102_400), TODAY)).isEqualTo(D10_2);
     }
 
     @Test
     @UseCase(id = "UC-019", scenario = "A3: 入金日が正しくない", businessRules = {"BR-003"})
-    void refuses_a_receipt_tomorrow_or_the_day_before_the_drawdown_date() {
+    void refuses_a_receipt_tomorrow_or_the_day_before_the_due_date() {
         assertInvalid(() -> SCHEDULE.itemFor(input(102L, TODAY.plusDays(1), 102_400), TODAY), "receivedOn");
-        assertInvalid(() -> SCHEDULE.itemFor(input(102L, LocalDate.of(2026, 9, 2), 102_400), TODAY), "receivedOn");
+        assertInvalid(() -> SCHEDULE.itemFor(input(102L, LocalDate.of(2026, 11, 4), 102_400), TODAY), "receivedOn");
     }
 
     @Test

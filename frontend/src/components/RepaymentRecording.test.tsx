@@ -36,7 +36,7 @@ describe('RepaymentRecording', () => {
     )
   })
 
-  it('shows the loan’s share pie and its status before the repayment', async () => {
+  it('shows the loan’s share pie, its status and the principal balance before the repayment (step 2)', async () => {
     await renderRecording()
     expect(loanSharePie().getByRole('heading', { name: 'ローンのシェアパイ' })).toBeInTheDocument()
     expect(loanSharePie().getByText('返済中')).toBeInTheDocument()
@@ -80,13 +80,11 @@ describe('RepaymentRecording', () => {
   it('shows the condition a date received breaks, keeping the input (A3)', async () => {
     await renderRecording({
       error: new ApiError(400, '入力に誤りがあります。', '/problems/invalid-input', [
-        { field: 'receivedOn', message: '入金日はドローダウンの実行日(2026年10月5日)以降にしてください。' },
+        { field: 'receivedOn', message: '入金日は選んだ行の返済日(2026-11-05)以降にしてください。' },
         { field: 'scheduleItemId', message: '入金を記録する行を選んでください。' },
       ]),
     })
-    expect(screen.getByLabelText('入金日')).toHaveAccessibleDescription(
-      '入金日はドローダウンの実行日(2026年10月5日)以降にしてください。',
-    )
+    expect(screen.getByLabelText('入金日')).toHaveAccessibleDescription('入金日は選んだ行の返済日(2026-11-05)以降にしてください。')
     expect(screen.getByRole('group', { name: /入金を記録する返済予定表の行/ })).toHaveAccessibleDescription(
       '入金を記録する行を選んでください。',
     )
@@ -102,6 +100,19 @@ describe('RepaymentRecording', () => {
       ),
     })
     expect(screen.getByRole('alert')).toHaveTextContent('行の額 21,000,001 円')
+    await userEvent.click(screen.getByRole('button', { name: '最新の内容を読み直す' }))
+    expect(onReload).toHaveBeenCalled()
+  })
+
+  it('says why the row chosen cannot be recorded and offers to start again from step 2 (A7)', async () => {
+    const { onReload } = await renderRecording({
+      error: new ApiError(
+        409,
+        '選んだ行 第 1 回(返済日 2026-12-04)の返済日が来ていないため、入金を記録できません。返済日前の繰上返済は扱いません。',
+        '/problems/business-rule',
+      ),
+    })
+    expect(screen.getByRole('alert')).toHaveTextContent('返済日が来ていないため、入金を記録できません。')
     await userEvent.click(screen.getByRole('button', { name: '最新の内容を読み直す' }))
     expect(onReload).toHaveBeenCalled()
   })

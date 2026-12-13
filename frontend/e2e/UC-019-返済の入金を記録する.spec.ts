@@ -9,9 +9,10 @@
 // suite runs on. A repayment cannot be undone, so there is no afterEach cleanup: every run starts a fresh database
 // (playwright.config.ts).
 //
-// A6 (an older row of the same drawdown is unpaid) is not reachable from the screen: step 2 shows only the oldest
-// unpaid row of each drawdown (BR-008), and a screen shown before another repayment meets A4 first, since every
-// repayment changes the loan. It is tested in the API layer only.
+// A6 (an older row of the same drawdown is unpaid) and A7 (a row not yet due, or already paid) are not reachable from
+// the screen: step 2 shows only the oldest unpaid row of each drawdown once it is due (BR-008), and a screen shown
+// before another repayment meets A4 first, since every repayment changes the loan. They are tested in the API layer
+// only; the answer the screen gives them, offering step 2 again, is tested in the component test.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
 const LEAD_BANK = 'UC019 E2E リード銀行'
@@ -258,21 +259,21 @@ test.describe('UC-019: 返済の入金を記録する', () => {
     await expect(page.getByLabel('入金日')).toHaveAccessibleDescription(`入金日は今日(${today.iso})以前にしてください。`)
     await expect(status(page, 'を記録しました。')).toHaveCount(0)
 
-    // The day before the drawdown date, 2026-10-05.
-    await page.getByLabel('入金日').fill('2026-10-04')
+    // The day before the row's due date, 2026-11-05 (the drawdown was executed on 2026-10-05).
+    await page.getByLabel('入金日').fill('2026-11-04')
     await confirmButton(page).click()
     await expect(page.getByLabel('入金日')).toHaveAccessibleDescription(
-      '入金日はドローダウンの実行日(2026-10-05)以降にしてください。',
+      '入金日は選んだ行の返済日(2026-11-05)以降にしてください。',
     )
     await expect(status(page, 'を記録しました。')).toHaveCount(0)
     await expect(loanShare(page, '元本の残高')).toHaveText('1,000,000 円')
 
-    // A3 step 2: back at step 3, the row and the amount entered are kept; the drawdown date itself is accepted.
+    // A3 step 2: back at step 3, the row and the amount entered are kept; the due date itself is accepted.
     await expect(page.getByRole('radio', { name: item })).toBeChecked()
     await expect(page.getByLabel('入金額(円)')).toHaveValue('501000')
-    await page.getByLabel('入金日').fill('2026-10-05')
+    await page.getByLabel('入金日').fill('2026-11-05')
     await confirmButton(page).click()
-    await expect(status(page, 'を記録しました。')).toContainText('入金日 2026年10月5日')
+    await expect(status(page, 'を記録しました。')).toContainText('入金日 2026年11月5日')
     await expect(distribution(page, A_BANK)).toHaveText([A_BANK, '300,000 円', '600 円'])
     await expect(loanShare(page, '元本の残高')).toHaveText('500,000 円')
   })

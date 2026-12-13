@@ -7,11 +7,11 @@ import { distributionTotals, loanStatusLabel, repaymentFormOf, toRepaymentReques
 import { LoanSharePie } from './LoanSharePie'
 
 /**
- * UC-019 返済の入金を記録する: the oldest due, unpaid row of each drawdown (step 2, BR-008, A1), the row, date
- * received and amount the lead enters (step 3), confirming (step 4), and each participant's principal and interest
- * with the loan's share pie after the repayment (step 9). Every business rule is the backend's; this component only
- * shows its answer: the fields to correct (A3), a rule (A2, A6, BR-001, BR-002), a concurrent change (A4). Leaving
- * without confirming discards the input (A5).
+ * UC-019 返済の入金を記録する: the oldest due, unpaid row of each drawdown (step 2, BR-008, A1) with the loan's share
+ * pie, status and principal balance (step 2), the row, date received and amount the lead enters (step 3), confirming
+ * (step 4), and each participant's principal and interest with the loan's share pie after the repayment (step 9).
+ * Every business rule is the backend's; this component only shows its answer: the fields to correct (A3), a rule
+ * (A2, A6, A7), a concurrent change (A4). Leaving without confirming discards the input (A5).
  */
 export function RepaymentRecording({
   view,
@@ -35,8 +35,8 @@ export function RepaymentRecording({
     <div className="stack">
       {recorded && <Recorded repayment={recorded} view={view} />}
       {apiError && !invalid && (
-        // A4 (409 concurrent-change) and A6 continue at step 2; a rule (409 business-rule) may also be the answer to
-        // a loan that changed meanwhile, so both offer to read it again.
+        // A4 (409 concurrent-change), A6 and A7 continue at step 2; a rule (409 business-rule) may also be the answer
+        // to a loan that changed meanwhile, so both offer to read it again.
         <div className="form-error stack" role="alert">
           <span>{apiError.detail ?? `記録できませんでした(${apiError.status})。`}</span>
           {apiError.status === 409 && (

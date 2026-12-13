@@ -95,7 +95,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * UC-019 A2・A6・BR-001・BR-002: 業務ルールの違反(business-rule)に、理由(reason)と、画面が示す行(選んだ行と、A6 の
+     * UC-019 A2・A6・A7: 業務ルールの違反(business-rule)に、理由(reason)と、画面が示す行(選んだ行と、A6 の
      * 返済日の古い入金のない行)を添える。
      */
     @ExceptionHandler(RepaymentNotRecordableException.class)

@@ -31,7 +31,7 @@ public class RepaymentController {
         return service.open(facilityId, actingUser.current());
     }
 
-    /** UC-019 step 3〜9(と A2、A3、A4、A6): 記録を確定し、各参加金融機関への配分と入金後のローンを示す。 */
+    /** UC-019 step 3〜9(と A2、A3、A4、A6、A7): 記録を確定し、各参加金融機関への配分と入金後のローンを示す。 */
     @PostMapping
     public RecordedRepaymentView record(@PathVariable long facilityId, @RequestBody RepaymentRequest request) {
         return service.record(facilityId, request.loanVersion(),

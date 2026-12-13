@@ -31,7 +31,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * UC-019 返済の入金を記録する: step 1〜9 と A1〜A4、A6(A5 は画面を閉じるだけで、サーバーは何もしない)。
+ * UC-019 返済の入金を記録する: step 1〜9 と A1〜A4、A6、A7(A5 は画面を閉じるだけで、サーバーは何もしない)。
  * 入金と配分とローンのシェアパイ・状態は一つのトランザクションで記録し、どれかが失敗すれば何も変えない(NFR-002)。
  */
 @Service
@@ -54,7 +54,7 @@ public class RepaymentService {
     }
 
     /**
-     * UC-019 step 1、2(と A1): 入金の記録を始め、入金を記録する行と、今のローンのシェアパイを示す。
+     * UC-019 step 1、2(と A1): 入金の記録を始め、入金を記録する行と、今のローンのシェアパイ、状態、元本の残高を示す。
      */
     public RepaymentRecordingView open(long facilityId, ActingUser user) {
         return view(visibleFacility(facilityId, user), LocalDate.now(clock));
@@ -69,7 +69,7 @@ public class RepaymentService {
      * @throws ConcurrentChangeException        step 2 の後か、確かめた後に、別の操作がローンを変えたか、同じ行の入金を
      *                                          記録したとき(A4)
      * @throws InvalidInputException            直すべき項目があるとき(A3)
-     * @throws RepaymentNotRecordableException  選んだ行にこの入金を記録できないとき(A2、A6、BR-001、BR-002)
+     * @throws RepaymentNotRecordableException  選んだ行にこの入金を記録できないとき(A2、A6、A7)
      * @throws BusinessRuleException            元本の配分がローンの持分を超える参加金融機関があるとき
      */
     @Transactional
@@ -85,7 +85,7 @@ public class RepaymentService {
                     "ローンが、別の操作で変わりました。最新の内容を読み直してから、やり直してください。");
         }
         LoanRepaymentSchedule schedule = repayments.findSchedule(facility.id());
-        // Step 5 (A3, then BR-002, BR-001, BR-008 and A2).
+        // Step 5 (A3, then A7 (BR-002, BR-001), A6 (BR-008) and A2).
         RepaymentScheduleItem item = schedule.itemFor(input, today);
         Optional<RepaymentBlocker> blocker = schedule.blocker(item, input.amount(), today);
         if (blocker.isPresent()) {

@@ -40,9 +40,9 @@ public record RepaymentRecordingView(
      *
      * @param scheduleItemId 返済予定表の行(記録のときに送る)
      * @param drawdownId     行のドローダウン
-     * @param drawdownDate   ドローダウンの実行日(入金日の下限、BR-003)
+     * @param drawdownDate   ドローダウンの実行日
      * @param installmentNo  何回目の返済か
-     * @param dueDate        返済日
+     * @param dueDate        返済日(入金日の下限、BR-003)
      * @param principal      元本の額
      * @param interest       利息の額
      * @param payment        行の額(元本と利息の合計。BR-001: 入金額はこれに等しい)

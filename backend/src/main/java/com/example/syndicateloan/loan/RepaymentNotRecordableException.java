@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 
 /**
- * UC-019 step 5: 選んだ行に入金を記録できない(A2、A6、記録済みの行、返済日の来ていない行)。何も記録していない。
+ * UC-019 step 5: 選んだ行に入金を記録できない(A2、A6、A7)。何も記録していない。
  * API では 409 Conflict(business-rule)になり、画面が示す理由と、その理由に要る行を添える。
  */
 public class RepaymentNotRecordableException extends BusinessRuleException {

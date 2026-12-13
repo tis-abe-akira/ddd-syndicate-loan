@@ -9,9 +9,9 @@ import java.util.Objects;
  *
  * @param id            返済予定表の行
  * @param drawdownId    行のドローダウン
- * @param drawdownDate  ドローダウンの実行日(BR-003: 入金日の下限)
+ * @param drawdownDate  ドローダウンの実行日
  * @param installmentNo 何回目の返済か
- * @param dueDate       返済日
+ * @param dueDate       返済日(BR-003: 入金日の下限)
  * @param principal     元本の額
  * @param interest      利息の額
  * @param paid          入金を記録した(BR-002)

@@ -68,10 +68,12 @@ public record LoanRepaymentSchedule(List<RepaymentScheduleItem> items) {
         else if (receivedOn.isAfter(today)) {
             errors.add(new FieldError("receivedOn", "入金日は今日(" + today + ")以前にしてください。"));
         }
-        // UC-019 BR-003: The day received is on or after the drawdown date (A3).
-        else if (item.isPresent() && receivedOn.isBefore(item.get().drawdownDate())) {
+        // UC-019 BR-003: The day received is on or after the selected row's due date (A3). A row not yet due has no
+        // such day up to today, so A7 answers for it instead.
+        else if (item.isPresent() && !item.get().dueDate().isAfter(today)
+                && receivedOn.isBefore(item.get().dueDate())) {
             errors.add(new FieldError("receivedOn",
-                    "入金日はドローダウンの実行日(" + item.get().drawdownDate() + ")以降にしてください。"));
+                    "入金日は選んだ行の返済日(" + item.get().dueDate() + ")以降にしてください。"));
         }
         BigDecimal amount = input.amount();
         if (amount == null) {
@@ -94,11 +96,11 @@ public record LoanRepaymentSchedule(List<RepaymentScheduleItem> items) {
      * {@link RepaymentBlocker} の並びの先のもの。
      */
     public Optional<RepaymentBlocker> blocker(RepaymentScheduleItem item, BigDecimal amount, LocalDate today) {
-        // UC-019 BR-002: A schedule row is paid once.
+        // UC-019 BR-002 (A7): A schedule row is paid once.
         if (item.paid()) {
             return Optional.of(RepaymentBlocker.ALREADY_PAID);
         }
-        // UC-019 BR-001: No payment before the due date (no prepayment).
+        // UC-019 BR-001 (A7): No payment before the due date (no prepayment).
         if (item.dueDate().isAfter(today)) {
             return Optional.of(RepaymentBlocker.NOT_DUE);
         }
